@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>FitForge · Workouts, diet & progress</title>
+<meta name="description" content="FitForge: free, personalised workout plans, Indian high-protein recipes, a diet planner, food and water tracking, progress charts and fitness calculators. Works offline." />
+<meta name="theme-color" content="#0b1020" />
+<meta name="color-scheme" content="dark light" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="stylesheet" href="styles.css" />
+<script>
+  try { var t = JSON.parse(localStorage.getItem('fitforge:v1') || '{}'); if (t.settings && t.settings.theme) document.documentElement.dataset.theme = t.settings.theme; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="#/home" aria-label="FitForge home">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M9 21.5 14 10l3.5 7 2.5-4 3 8.5" fill="none" stroke="var(--on-accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>FitForge</span>
+  </a>
+  <div class="topbar-actions">
+    <button class="icon-btn" type="button" data-act="toggle-theme" aria-label="Switch colour theme"><span data-icon="theme"></span></button>
+    <a class="icon-btn" href="#/settings" aria-label="Settings"><span data-icon="settings"></span></a>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Main">
+  <a href="#/home" data-nav="home"><span data-icon="home"></span><span>Today</span></a>
+  <a href="#/train" data-nav="train"><span data-icon="dumbbell"></span><span>Train</span></a>
+  <a href="#/eat" data-nav="eat"><span data-icon="bowl"></span><span>Eat</span></a>
+  <a href="#/progress" data-nav="progress"><span data-icon="chart"></span><span>Progress</span></a>
+  <a href="#/more" data-nav="more"><span data-icon="grid"></span><span>More</span></a>
+</nav>
+
+<main id="main" tabindex="-1">
+  <div id="app" class="view"></div>
+</main>
+
+<div id="rest-timer" class="rest-timer" hidden role="status" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
+
+<noscript><p style="padding:24px">FitForge needs JavaScript turned on.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "FitForge — Workouts, Diet & Progress",
+  "short_name": "FitForge",
+  "description": "Personal workout plans, Indian high-protein recipes, diet planner and progress tracking.",
+  "start_url": "./#/home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "categories": ["health", "fitness", "lifestyle"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
