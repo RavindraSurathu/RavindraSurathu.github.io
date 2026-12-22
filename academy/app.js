@@ -3,8 +3,8 @@
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const app=$('#app'),C={},ITEM={},ORDER=['mq','kafka','docker','k8s','terraform'];
-const SUB=new RegExp(`^(${ORDER.join('|')})-(exam|interview|reference)$`);
+const app=$('#app'),C={},ITEM={},ORDER=['linux','mq','kafka','docker','k8s','terraform'];
+const SUB=new RegExp(`^(${ORDER.join('|')})-(exam|interview|commands|reference)$`);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
@@ -78,7 +78,7 @@ function streak(){let n=0,d=new Date();if(!active(dkey(d)))d=addDays(d,-1);while
 /* ---------- study clock ---------- */
 let route='home',lastMove=Date.now(),acc=0,accId=null;
 for(const e of['pointerdown','keydown','scroll','touchstart'])addEventListener(e,()=>{lastMove=Date.now()},{passive:true,capture:true});
-const studying=()=>ITEM[route]||/-(exam|interview|reference)$/.test(route);
+const studying=()=>ITEM[route]||/-(exam|interview|commands|reference)$/.test(route);
 function bank(){
   if(acc<5){acc=0;return}
   const s=acc,id=accId;acc=0;
@@ -137,8 +137,8 @@ function home(){
   const r=resume(),g=settings().goal,t=secsOn(dkey());
   const n=r||ITEM[ORDER.map(c=>nextItem(c)?.id).find(Boolean)];
   const total=days().reduce((a,d)=>a+(d.secs||0),0);
-  app.innerHTML=`<section class="hero"><div class="in band"><div><h1>Learn MQ, Kafka, Docker, Kubernetes and Terraform</h1>
-  <p style="margin-top:16px">Five courses for middleware and DevOps engineers, from first install to production incidents. Every lesson, lab step and score is tracked for you.</p>
+  app.innerHTML=`<section class="hero"><div class="in band"><div><h1>Learn Linux, MQ, Kafka, Docker, Kubernetes and Terraform</h1>
+  <p style="margin-top:16px">Six courses for middleware and DevOps engineers, from first install to production incidents. Every lesson, lab step and score is tracked for you.</p>
   ${n?`<div class="next"><span class="sm mut">${r?'Continue where you stopped':'Start here'}: ${esc(C[n.c].short)}, module ${n.m.n}</span><h3>${esc(n.type==='quiz'?'Module check: '+n.m.title:n.title)}</h3><a class="btn pri" href="#${n.id}">${r?'Continue':'Start'}, ${n.mins} min</a></div>`:'<div class="next"><h3>You have finished all courses</h3><a class="btn pri" href="#progress">See your record</a></div>'}</div>
   <div class="demo" aria-label="Queue and log compared"><h3>MQ queue <span id="dqn"></span></h3><div class="lane q" id="dq"></div><p class="sm mut">A read takes the message away.</p>
   <h3 style="margin-top:20px">Kafka log <span id="dln"></span></h3><div class="lane l" id="dl"></div><div class="ptr" id="dp"></div><p class="sm mut">A read only moves your offset.</p>
@@ -148,7 +148,7 @@ function home(){
   drawDemo();
   $('#dput').onclick=()=>{demo.put++;drawDemo()};$('#dget').onclick=()=>{demo.off++;drawDemo()};$('#dre').onclick=()=>{demo.put=3;demo.off=0;drawDemo()};
 }
-function courses(){app.innerHTML=`<div class="in band"><h1>Courses</h1><p style="margin:16px 0 28px">Take them in any order. For a DevOps role, Docker comes first, then Kubernetes, then Terraform. MQ and Kafka stand on their own.</p>${cards()}</div>`}
+function courses(){app.innerHTML=`<div class="in band"><h1>Courses</h1><p style="margin:16px 0 28px">Take them in any order. Linux is the base for all the others. For a DevOps role, go on with Docker, then Kubernetes, then Terraform. MQ and Kafka stand on their own.</p>${cards()}<h2 style="margin:44px 0 10px">Interview commands</h2><p>Short tasks with the exact command, for a quick drill before an interview.</p><div class="row">${ORDER.map(c=>`<a class="btn" href="#${c}-commands">${esc(C[c].short)}, ${C[c].commands.length}</a>`).join('')}</div></div>`}
 const cards=()=>`<div class="two">${ORDER.map(c=>{const x=C[c],p=prog(c),l=items(c);return`<div class="trk ${c}"><h2>${esc(x.name)}</h2><p>${esc(x.tag)}</p><p class="sm">${l.filter(i=>i.type==='lesson').length} lessons, ${l.filter(i=>i.type==='lab').length} labs, ${plural(x.modules.length,'module')}, about ${Math.round(l.reduce((a,i)=>a+i.mins,0)/60)} hours. Prepares for ${esc(x.exam.code)}.</p>${bar(pct(p.n,p.all),x.short+' progress')}<p class="sm">${p.n} of ${p.all} finished</p><a class="btn" href="#${c}">Open course</a></div>`}).join('')}</div>`;
 
 /* ---------- course page ---------- */
@@ -156,7 +156,7 @@ function course(c){
   const x=C[c],p=prog(c),n=nextItem(c),best=Math.max(0,...exams(c).map(e=>e.score));
   app.innerHTML=`<div class="in band"><h1>${esc(x.name)}</h1><p class="mut" style="margin:14px 0 20px">${esc(x.tag)} The topics follow the ${esc(x.exam.code)} exam (${esc(x.exam.title)}).</p>
   <div style="max-width:640px">${bar(pct(p.n,p.all),'Course progress')}<p class="sm mut" style="margin:8px 0 18px">${p.n} of ${p.all} finished, ${hm(p.left*60)} of content left</p></div>
-  <div class="row">${n?`<a class="btn pri" href="#${n.id}">${p.n?'Continue':'Start the course'}</a>`:''}<a class="btn" href="#${c}-exam">Mock exam</a><a class="btn" href="#${c}-interview">Interview questions</a><a class="btn" href="#${c}-reference">Command reference</a></div>
+  <div class="row">${n?`<a class="btn pri" href="#${n.id}">${p.n?'Continue':'Start the course'}</a>`:''}<a class="btn" href="#${c}-exam">Mock exam</a><a class="btn" href="#${c}-interview">Interview questions</a><a class="btn" href="#${c}-commands">Interview commands</a><a class="btn" href="#${c}-reference">Command reference</a></div>
   ${!n?`<div class="next" style="background:var(--pale);max-width:640px"><h3>${best>=x.exam.passp?'Course complete':'All modules finished'}</h3><p>${best>=x.exam.passp?`Every lesson, lab and check is done, and your best mock exam is ${best}%. This is your own study record, not a vendor certificate.`:`Reach ${x.exam.passp}% in the mock exam to complete the course.`}</p></div>`:''}
   <div style="margin-top:36px">${x.modules.map(m=>`<section class="mod" id="${x.p}-m${m.n}"><div><h2>${m.n}. ${esc(m.title)}</h2><p>${esc(m.blurb)}</p><span class="sm">Exam topic: ${esc(m.domain)}</span></div><ul class="its">${m.items.map(i=>row(i)).join('')}</ul></section>`).join('')}</div></div>`;
 }
@@ -253,6 +253,18 @@ function interview(c){
   app.innerHTML=`<div class="in band"><h1>${esc(x.short)} interview questions</h1><p style="margin:16px 0">Say your answer out loud first, then open the card and compare. Tick it when you can explain it without notes.</p><p><b id="ivn">${head()}</b></p><div style="max-width:820px">${x.interview.map(([q,a],k)=>`<details class="ivc"><summary>${esc(q)}</summary><p>${esc(a)}</p><label for="iv${k}"><input type="checkbox" id="iv${k}" data-k="${k}" ${known()[k]?'checked':''}> I can explain this</label></details>`).join('')}</div><p style="margin-top:24px"><a href="#${c}">Back to the course</a></p></div>`;
   $$('[data-k]').forEach(b=>b.onchange=()=>{patch(key,d=>{d.t='iv';d.known={...(d.known||{})};d.known[b.dataset.k]=b.checked});$('#ivn').textContent=head()});
 }
+let mix=null;
+function commands(c){
+  const x=C[c],key='i-'+c+'-cm',known=()=>S.docs[key]?.known||{},all=x.commands.map((_,k)=>k);
+  const list=mix?.c===c?mix.k:all,head=()=>`${all.filter(k=>known()[k]).length} of ${all.length} known`;
+  app.innerHTML=`<div class="in band"><h1>${esc(x.short)} interview commands</h1><p style="margin:16px 0">Read the task and type or say the command from memory. Then open the card and compare. Tick it when you know it without help.</p><p><b id="cmn">${head()}</b></p>
+  <div class="row"><button id="dr" class="pri">Drill 10 that I do not know</button>${mix?.c===c?'<button id="al">Show all</button>':''}</div>
+  <div style="max-width:820px;margin-top:20px">${list.map(k=>{const[q,m,e]=x.commands[k];return`<details class="ivc"><summary>${esc(q)}</summary>${codeBox(m,'command')}<p>${esc(e)}</p><label for="cm${k}"><input type="checkbox" id="cm${k}" data-k="${k}" ${known()[k]?'checked':''}> I know this command</label></details>`}).join('')}</div>
+  <div style="margin-top:28px"><b>Other courses:</b> ${ORDER.filter(o=>o!==c).map(o=>`<a href="#${o}-commands" style="display:inline-block;padding:8px 10px">${esc(C[o].short)}</a>`).join('')}</div><p style="margin-top:12px"><a href="#${c}">Back to the course</a></p></div>`;
+  $$('[data-k]').forEach(b=>b.onchange=()=>{patch(key,d=>{d.t='iv';d.known={...(d.known||{})};d.known[b.dataset.k]=b.checked});$('#cmn').textContent=head()});
+  $('#dr').onclick=()=>{const l=all.filter(k=>!known()[k]);mix={c,k:shuffle(l.length?l:all).slice(0,10)};commands(c)};
+  if($('#al'))$('#al').onclick=()=>{mix=null;commands(c)};
+}
 function reference(c){
   const x=C[c];
   app.innerHTML=`<div class="in band"><h1>${esc(x.short)} command reference</h1><p style="margin:16px 0">${inl(x.refnote)}</p><label for="rf" class="sm"><b>Filter</b></label><input id="rf" type="search" style="max-width:480px;display:block;margin:6px 0 20px" placeholder="Type a word or a command"><div id="rl"></div><p style="margin-top:24px"><a href="#${c}">Back to the course</a></p></div>`;
@@ -338,15 +350,15 @@ function find(){
   app.innerHTML=`<div class="in band"><h1>Search the courses</h1><label for="fq" class="sm" style="display:block;margin:20px 0 6px"><b>Word, command or error code</b></label><input id="fq" type="search" style="max-width:560px" placeholder="For example 2035, lag or CrashLoopBackOff" value="${esc(term)}"><div id="fr" style="max-width:820px;margin-top:20px"></div></div>`;
   const go=()=>{term=$('#fq').value;const w=term.trim().toLowerCase();if(w.length<2){$('#fr').innerHTML='<p class="mut">Type at least two characters.</p>';return}
     const hit=[];for(const x of Object.values(ITEM)){const t=x.title.toLowerCase().includes(w)&&x.type!=='quiz',k=x.md.toLowerCase().indexOf(w);if(t||k>=0)hit.push([t?0:1,x,k])}
-    hit.sort((a,b)=>a[0]-b[0]);
-    $('#fr').innerHTML=hit.length?`<p class="mut">${plural(hit.length,'result')}</p>`+hit.slice(0,40).map(([,x,k])=>`<div style="border-top:1px solid var(--line);padding:12px 0"><a href="#${x.id}"><b>${esc(x.title)}</b></a> <span class="sm mut">${esc(C[x.c].short)}, module ${x.m.n}</span>${k>=0?`<div class="sm" style="overflow-wrap:anywhere">${esc((k>50?'… ':'')+x.md.slice(Math.max(0,k-50),k+130).replace(/[`*#|]/g,' ').replace(/\s+/g,' '))} …</div>`:''}</div>`).join(''):'<p>Nothing found. Try a shorter word or the error number alone.</p>'};
+    hit.sort((a,b)=>a[0]-b[0]);const cm=ORDER.flatMap(c=>C[c].commands.filter(y=>y.join(' ').toLowerCase().includes(w)).map(y=>[c,y])).slice(0,12);
+    $('#fr').innerHTML=(cm.length?`<h2 style="margin-bottom:8px">Commands</h2>${cm.map(([c,[q,m]])=>`<div style="border-top:1px solid var(--line);padding:10px 0"><a href="#${c}-commands">${esc(q)}</a> <span class="sm mut">${esc(C[c].short)}</span><pre style="margin:4px 0 0"><code>${esc(m)}</code></pre></div>`).join('')}<h2 style="margin:28px 0 8px">Lessons and labs</h2>`:'')+(hit.length?`<p class="mut">${plural(hit.length,'result')}</p>`+hit.slice(0,40).map(([,x,k])=>`<div style="border-top:1px solid var(--line);padding:12px 0"><a href="#${x.id}"><b>${esc(x.title)}</b></a> <span class="sm mut">${esc(C[x.c].short)}, module ${x.m.n}</span>${k>=0?`<div class="sm" style="overflow-wrap:anywhere">${esc((k>50?'… ':'')+x.md.slice(Math.max(0,k-50),k+130).replace(/[`*#|]/g,' ').replace(/\s+/g,' '))} …</div>`:''}</div>`).join(''):cm.length?'<p class="mut">No lesson matches.</p>':'<p>Nothing found. Try a shorter word or the error number alone.</p>')};
   $('#fq').oninput=go;go();
 }
 
 /* ---------- routing ---------- */
 function render(){
   clearInterval(tick);const h=route,m=h.match(SUB);
-  if(ITEM[h])player(h);else if(m)({exam,interview,reference})[m[2]](m[1]);else if(C[h])course(h);else if(h==='progress')progress();else if(h==='find')find();else if(h==='courses')courses();else home();
+  if(ITEM[h])player(h);else if(m)({exam,interview,commands,reference})[m[2]](m[1]);else if(C[h])course(h);else if(h==='progress')progress();else if(h==='find')find();else if(h==='courses')courses();else home();
   const sec=ITEM[h]||m||C[h]?'courses':h;$$('nav.top a').forEach(a=>a.getAttribute('href')==='#'+sec?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
 function refresh(){if(!ORDER.every(c=>C[c]))return;if(document.activeElement?.matches('input,textarea,select'))return;if(run&&run.id===route)return;const y=scrollY,open=$$('details').map(d=>d.open);render();$$('details').forEach((d,i)=>{d.open=!!open[i]});scrollTo(0,y)}
@@ -357,7 +369,7 @@ async function start(hot){
   try{run=hot?.run||JSON.parse(sessionStorage.getItem('qla-run')||'null')}catch(e){}
   try{
     const f=await Promise.all(ORDER.map(async c=>{const r=await fetch(c+'.json');if(!r.ok)throw new Error(r.status);return[c,await r.json()]}));
-    for(const[c,rows]of f){C[c]={...rows[0],modules:rows.filter(r=>r.kind==='module'),interview:rows.find(r=>r.kind==='interview').cards,reference:rows.find(r=>r.kind==='reference').groups};for(const m of C[c].modules)for(const x of m.items)ITEM[x.id]=Object.assign(x,{c,m})}
+    for(const[c,rows]of f){C[c]={...rows[0],modules:rows.filter(r=>r.kind==='module'),interview:rows.find(r=>r.kind==='interview').cards,commands:rows.find(r=>r.kind==='commands').cards,reference:rows.find(r=>r.kind==='reference').groups};for(const m of C[c].modules)for(const x of m.items)ITEM[x.id]=Object.assign(x,{c,m})}
   }catch(e){app.innerHTML='<div class="in band"><h1>The courses did not load</h1><p style="margin-top:16px">Check your connection, then open the site again.</p></div>';return}
   $('#flinks').innerHTML=ORDER.map(c=>`<div><h3>${esc(C[c].short)} official sources</h3>${C[c].links.map(([t,u])=>`<a href="${u}">${esc(t)}</a><br>`).join('')}</div>`).join('');
   route=location.hash.slice(1)||'home';render();connect();
