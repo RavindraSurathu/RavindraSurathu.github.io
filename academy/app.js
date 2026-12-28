@@ -3,7 +3,7 @@
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const app=$('#app'),BANK={},C={},ITEM={},ORDER=['linux','mq','mqcert','kafka','docker','k8s','terraform'];
+const app=$('#app'),FL={},BANK={},C={},ITEM={},ORDER=['linux','mq','mqcert','kafka','docker','k8s','terraform'];
 const SUB=new RegExp(`^(${ORDER.join('|')})-(exam|interview|commands|reference|plan)$`);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -25,7 +25,7 @@ function say(t){$('#save').hidden=!t;$('#save .in').textContent=t||''}
 function status(){
   if(S.mode==='wait')return say('Loading your saved progress');
   if(S.mode==='slow')return say('Your saved progress cannot be reached yet. You can go on studying, and it will be saved when the connection returns.');
-  if(S.mode==='local')return say(HOSTED?(Object.keys(S.docs).length?'':'Your progress is saved in this browser. Use Save backup in My progress to move it to another device.'):'Progress is saved in this browser only. Sign in to Claude and open the site there to keep it on all your devices.');
+  if(S.mode==='local')return say(HOSTED?(Object.keys(S.docs).length?'':'Your progress is saved in this browser. Use Save backup in Progress to move it to another device.'):'Progress is saved in this browser only. Sign in to Claude and open the site there to keep it on all your devices.');
   if(S.mode==='error')return say('Saving failed. Your latest changes are not stored. Check your connection.');
   say('');
 }
@@ -78,7 +78,7 @@ function streak(){let n=0,d=new Date();if(!active(dkey(d)))d=addDays(d,-1);while
 /* ---------- study clock ---------- */
 let route='home',lastMove=Date.now(),acc=0,accId=null;
 for(const e of['pointerdown','keydown','scroll','touchstart'])addEventListener(e,()=>{lastMove=Date.now()},{passive:true,capture:true});
-const studying=()=>ITEM[route]||/-(exam|interview|commands|reference)$|^practice-/.test(route);
+const studying=()=>ITEM[route]||/-(exam|interview|commands|reference)$|^practice-|-flow-/.test(route);
 function bank(){
   if(acc<5){acc=0;return}
   const s=acc,id=accId;acc=0;
@@ -144,7 +144,7 @@ function home(){
   <h3 style="margin-top:20px">Kafka log <span id="dln"></span></h3><div class="lane l" id="dl"></div><div class="ptr" id="dp"></div><p class="sm mut">A read only moves your offset.</p>
   <div class="row"><button id="dput">Write</button><button id="dget">Read</button><button id="dre">Reset</button></div></div></div></section>
   <section class="in band"><div class="stats"><div><b>${hm(t)}</b><span>today, goal ${g} min</span></div><div><b>${plural(streak(),'day')}</b><span>study streak</span></div><div><b>${hm(total)}</b><span>total study time</span></div><div><b>${Object.keys(ITEM).filter(done).length} of ${Object.keys(ITEM).length}</b><span>items finished</span></div></div></section>
-  ${examCard()}<section class="in" style="padding-bottom:56px">${cards()}</section>`;
+  ${examCard()}<section class="in" style="padding-bottom:40px"><h2>New to MQ or Kafka? Start with the pictures</h2><p class="mut" style="margin:8px 0 14px">Short flow charts in plain words, each with an answer for your interview.</p><div class="row"><a class="btn" href="#mq-flows">IBM MQ flow charts</a><a class="btn" href="#kafka-flows">Kafka flow charts</a></div></section><section class="in" style="padding-bottom:56px">${cards()}</section>`;
   drawDemo();
   $('#dput').onclick=()=>{demo.put++;drawDemo()};$('#dget').onclick=()=>{demo.off++;drawDemo()};$('#dre').onclick=()=>{demo.put=3;demo.off=0;drawDemo()};
 }
@@ -156,7 +156,7 @@ function course(c){
   const x=C[c],p=prog(c),n=nextItem(c),best=Math.max(0,...exams(c).map(e=>e.score));
   app.innerHTML=`<div class="in band"><h1>${esc(x.name)}</h1><p class="mut" style="margin:14px 0 20px">${esc(x.tag)} The topics follow the ${esc(x.exam.code)} exam (${esc(x.exam.title)}).</p>
   <div style="max-width:640px">${bar(pct(p.n,p.all),'Course progress')}<p class="sm mut" style="margin:8px 0 18px">${p.n} of ${p.all} finished, ${hm(p.left*60)} of content left</p></div>
-  <div class="row">${n?`<a class="btn pri" href="#${n.id}">${p.n?'Continue':'Start the course'}</a>`:''}<a class="btn" href="#${c}-exam">Mock exam</a>${SETS.some(s=>s.id===c)?`<a class="btn" href="#practice-${c}">Practice questions</a>`:''}${x.path?`<a class="btn" href="#${c}-plan">Day plan</a>`:''}${x.interview.length?`<a class="btn" href="#${c}-interview">Interview questions</a>`:''}<a class="btn" href="#${c}-commands">${x.path?'Commands to know':'Interview commands'}</a><a class="btn" href="#${c}-reference">${x.path?'Quick facts':'Command reference'}</a></div>
+  <div class="row">${n?`<a class="btn pri" href="#${n.id}">${p.n?'Continue':'Start the course'}</a>`:''}<a class="btn" href="#${c}-exam">Mock exam</a>${SETS.some(s=>s.id===c)?`<a class="btn" href="#practice-${c}">Practice questions</a>`:''}${x.path?`<a class="btn" href="#${c}-plan">Day plan</a>`:''}${FL[c]||x.also&&FL[x.also]?`<a class="btn" href="#${FL[c]?c:x.also}-flows">Flow charts</a>`:''}${x.interview.length?`<a class="btn" href="#${c}-interview">Interview questions</a>`:''}<a class="btn" href="#${c}-commands">${x.path?'Commands to know':'Interview commands'}</a><a class="btn" href="#${c}-reference">${x.path?'Quick facts':'Command reference'}</a></div>
   ${!n?`<div class="next" style="background:var(--pale);max-width:640px"><h3>${best>=x.exam.passp?'Course complete':'All modules finished'}</h3><p>${best>=x.exam.passp?`Every lesson, lab and check is done, and your best mock exam is ${best}%. This is your own study record, not a vendor certificate.`:`Reach ${x.exam.passp}% in the mock exam to complete the course.`}</p></div>`:''}
   <div style="margin-top:36px">${x.modules.map(m=>`<section class="mod" id="${x.p}-m${m.n}"><div><h2>${m.n}. ${esc(m.title)}</h2><p>${esc(m.blurb)}</p><span class="sm">Exam topic: ${esc(m.domain)}</span></div><ul class="its">${m.items.map(i=>row(i)).join('')}</ul></section>`).join('')}</div></div>`;
 }
@@ -246,6 +246,46 @@ function exam(c){
   }
 }
 
+/* ---------- flow charts ----------
+   Ready charts are saved in i-<course>-fl as {known:{chartId:true}}. */
+const flowOf=h=>{const m=/^([a-z0-9]+)-flow-([a-z]+)$/.exec(h),k=m&&FL[m[1]]?.findIndex(x=>x.id===m[2]);return m&&k>=0?[m[1],k]:null};
+const ready=c=>S.docs['i-'+c+'-fl']?.known||{};
+function flows(only){
+  const list=FL[only]?[only]:Object.keys(FL).sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b));
+  app.innerHTML=`<div class="in band"><h1>${FL[only]?esc(C[only].short)+' flow charts':'Flow charts'}</h1><p style="margin:16px 0">Each chart explains one thing in plain words, with an everyday comparison and a short answer to say in an interview. Do them in order, one or two a day.</p>
+  ${list.map(c=>{const L=FL[c],k=ready(c),n=L.filter(x=>k[x.id]).length,nx=L.find(x=>!k[x.id]);return`<section style="margin-top:32px;max-width:900px"><div class="row sp"><h2>${esc(C[c].short)}</h2>${nx?`<a class="btn pri" href="#${c}-flow-${nx.id}">${n?'Next chart':'Start'}</a>`:''}</div><p class="sm mut" style="margin:10px 0 8px">${n} of ${L.length} you can explain</p>${bar(pct(n,L.length),C[c].short+' charts you can explain')}
+  ${[...new Set(L.map(x=>x.g))].map(g=>`<h3 style="margin:26px 0 4px">${esc(g)}</h3><ul class="its">${L.filter(x=>x.g===g).map(x=>`<li><a href="#${c}-flow-${x.id}"><span class="dot ${k[x.id]?'done':''}"></span><span class="t">${esc(x.t)}</span><span class="sm">${k[x.id]?'Ready':x.n.length+' steps'}</span></a></li>`).join('')}</ul>`).join('')}<p class="sm" style="margin-top:14px"><a href="#${c}-interview">All ${esc(C[c].short)} interview questions</a></p></section>`}).join('')}</div>`;
+}
+function flow(c,k){
+  const L=FL[c],x=L[k],N=x.n.length,key='i-'+c+'-fl';let upto=N,mode='all',miss=false;
+  const node=(n,i)=>`<li class="fn ${n.k} ${mode==='walk'&&i===upto-1?'now':''}"><div class="fb"><b>${esc(n.t)}</b>${n.d?`<span>${esc(n.d)}</span>`:''}</div>${n.k==='ask'?`<div class="fs"><i>${esc(n.side)}</i><span>${esc(n.out)}</span></div>`:''}${i<N-1?`<div class="fa">${n.k==='ask'?`<i>${esc(n.main)}</i>`:''}</div>`:''}</li>`;
+  app.innerHTML=`<div class="in band"><p class="sm mut" style="margin:0 0 10px"><a href="#${c}-flows">${esc(C[c].short)} flow charts</a>, ${k+1} of ${L.length}</p><h1>${esc(x.t)}</h1>
+  <p class="like"><b>Think of it like this.</b> ${esc(x.like)}</p>
+  <div class="row" id="fm" role="group" aria-label="Ways to learn this chart"><button data-m="all">Whole chart</button><button data-m="walk">One step at a time</button><button data-m="order">Test me</button></div>
+  <div id="fc"></div>
+  <p class="key"><b>Remember:</b> ${esc(x.key)}</p>
+  <section style="max-width:760px"><h2 style="margin:36px 0 8px">Say it in the interview</h2><p class="mut">Say it out loud in your own words first. Then open the answer and compare.</p>
+  <details class="ivc"><summary>Show a 30-second answer</summary><p>${esc(x.say)}</p></details>
+  <h3 style="margin:24px 0 4px">They may ask next</h3>${x.f.map(([q,a])=>`<details class="ivc"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
+  <label class="fk" for="fk"><input type="checkbox" id="fk" ${ready(c)[x.id]?'checked':''}> I can explain this without looking</label></section>
+  <div class="row end sp">${k?`<a class="btn" href="#${c}-flow-${L[k-1].id}">Previous</a>`:`<a class="btn" href="#${c}-flows">All charts</a>`}${k<L.length-1?`<a class="btn pri" href="#${c}-flow-${L[k+1].id}">Next: ${esc(L[k+1].t)}</a>`:`<a class="btn pri" href="#${c}-interview">Interview questions</a>`}</div></div>`;
+  const box=$('#fc');let mix=[],got=0;
+  const paint=()=>{
+    $$('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+    if(mode==='order'){
+      box.innerHTML=`<p style="margin:20px 0 10px"><b>${got<N?`Tap step ${got+1} of ${N}.`:'All steps are in the right order.'}</b> <span role="status">${miss?'Not that one yet. Try again.':''}</span></p>${got?`<ol class="fl">${x.n.slice(0,got).map(node).join('')}</ol>`:''}<div style="max-width:560px">${mix.filter(i=>i>=got).map(i=>`<button class="op" data-i="${i}">${esc(x.n[i].t)}</button>`).join('')}</div>${got===N?'<button id="ag">Test me again</button>':''}`;
+      $$('[data-i]',box).forEach(b=>b.onclick=()=>{miss=+b.dataset.i!==got;if(!miss)got++;paint()});
+      if($('#ag'))$('#ag').onclick=()=>go('order');
+    }else{
+      box.innerHTML=`<ol class="fl">${x.n.slice(0,upto).map(node).join('')}</ol>${mode==='walk'?`<div class="row" style="margin-bottom:20px"><button class="pri" id="fn">${upto<N?`Next step, ${upto} of ${N}`:'Start again'}</button></div>`:''}`;
+      if($('#fn'))$('#fn').onclick=()=>{upto=upto<N?upto+1:1;paint();$('#fn').focus({preventScroll:true});$('#fn').scrollIntoView({block:'nearest'})};
+    }
+  };
+  const go=m=>{mode=m;miss=false;got=0;upto=m==='walk'?1:N;mix=shuffle(x.n.map((_,i)=>i));paint()};
+  $$('[data-m]').forEach(b=>b.onclick=()=>go(b.dataset.m));go('all');
+  $('#fk').onchange=e=>patch(key,d=>{d.t='iv';d.known={...(d.known||{})};d.known[x.id]=e.target.checked});
+}
+
 /* ---------- practice questions ----------
    A set is every module-check question of its courses plus its part of bank.json.
    Results are kept per question in i-<set>-pq as {r:{hash:[times seen, times right, last result]}}. */
@@ -318,7 +358,7 @@ function drill(id){
 function interview(c){
   const x=C[c],key='i-'+c+'-iv',known=()=>S.docs[key]?.known||{};
   const head=()=>`${x.interview.filter((_,k)=>known()[k]).length} of ${x.interview.length} ready`;
-  app.innerHTML=`<div class="in band"><h1>${esc(x.short)} interview questions</h1><p style="margin:16px 0">Say your answer out loud first, then open the card and compare. Tick it when you can explain it without notes.</p><p><b id="ivn">${head()}</b></p><div style="max-width:820px">${x.interview.map(([q,a],k)=>`<details class="ivc"><summary>${esc(q)}</summary><p>${esc(a)}</p><label for="iv${k}"><input type="checkbox" id="iv${k}" data-k="${k}" ${known()[k]?'checked':''}> I can explain this</label></details>`).join('')}</div><p style="margin-top:24px"><a href="#${c}">Back to the course</a></p></div>`;
+  app.innerHTML=`<div class="in band"><h1>${esc(x.short)} interview questions</h1><p style="margin:16px 0">Say your answer out loud first, then open the card and compare. Tick it when you can explain it without notes.${FL[c]?` New to this? Start with the <a href="#${c}-flows">flow charts</a>.`:''}</p><p><b id="ivn">${head()}</b></p><div style="max-width:820px">${x.interview.map(([q,a],k)=>`<details class="ivc"><summary>${esc(q)}</summary><p>${esc(a)}</p><label for="iv${k}"><input type="checkbox" id="iv${k}" data-k="${k}" ${known()[k]?'checked':''}> I can explain this</label></details>`).join('')}</div><p style="margin-top:24px"><a href="#${c}">Back to the course</a></p></div>`;
   $$('[data-k]').forEach(b=>b.onchange=()=>{patch(key,d=>{d.t='iv';d.known={...(d.known||{})};d.known[b.dataset.k]=b.checked});$('#ivn').textContent=head()});
 }
 let mix=null;
@@ -461,16 +501,17 @@ function find(){
 /* ---------- routing ---------- */
 function render(){
   clearInterval(tick);const h=route,m=h.match(SUB);
-  if(ITEM[h])player(h);else if(m)({exam,interview,commands,reference,plan:dayPlan})[m[2]](m[1]);else if(C[h])course(h);else if(h==='practice')practice();else if(SETS.some(s=>'practice-'+s.id===h))drill(h.slice(9));else if(h==='progress')progress();else if(h==='find')find();else if(h==='courses')courses();else home();
-  const sec=ITEM[h]||m||C[h]?'courses':h.startsWith('practice')?'practice':h;$$('nav.top a').forEach(a=>a.getAttribute('href')==='#'+sec?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(ITEM[h])player(h);else if(m)({exam,interview,commands,reference,plan:dayPlan})[m[2]](m[1]);else if(C[h])course(h);else if(h==='flows'||FL[h.replace(/-flows$/,'')])flows(h.split('-')[0]);else if(flowOf(h))flow(...flowOf(h));else if(h==='practice')practice();else if(SETS.some(s=>'practice-'+s.id===h))drill(h.slice(9));else if(h==='progress')progress();else if(h==='find')find();else if(h==='courses')courses();else home();
+  const sec=ITEM[h]||m||C[h]?'courses':h.startsWith('practice')?'practice':/^flows$|-flows?(-|$)/.test(h)?'flows':h;$$('nav.top a').forEach(a=>a.getAttribute('href')==='#'+sec?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
-function refresh(){if(!ORDER.every(c=>C[c]))return;if(document.activeElement?.matches('input,textarea,select'))return;if(run&&run.id===route||pr&&'practice-'+pr.id===route)return;const y=scrollY,open=$$('details').map(d=>d.open);render();$$('details').forEach((d,i)=>{d.open=!!open[i]});scrollTo(0,y)}
+function refresh(){if(!ORDER.every(c=>C[c]))return;if(document.activeElement?.matches('input,textarea,select'))return;if(/-flow-/.test(route)||run&&run.id===route||pr&&'practice-'+pr.id===route)return;const y=scrollY,open=$$('details').map(d=>d.open);render();$$('details').forEach((d,i)=>{d.open=!!open[i]});scrollTo(0,y)}
 addEventListener('hashchange',()=>{bank();if(pr&&pr.logged)pr=null;route=location.hash.slice(1)||'home';render();scrollTo(0,0)});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy],[data-t]');if(!b)return;const t=b.dataset.t??$('pre',b.parentNode).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(_){b.textContent='Select and copy'}setTimeout(()=>{b.textContent='Copy'},1600)});
 
 async function start(hot){
   try{run=hot?.run||JSON.parse(sessionStorage.getItem('qla-run')||'null')}catch(e){}
   try{
+    const fj=await fetch('flows.json');if(!fj.ok)throw new Error(fj.status);Object.assign(FL,await fj.json());
     const bk=await fetch('bank.json');if(!bk.ok)throw new Error(bk.status);for(const b of await bk.json())(BANK[b.s]=BANK[b.s]||[]).push(b);
     const f=await Promise.all(ORDER.map(async c=>{const r=await fetch(c+'.json');if(!r.ok)throw new Error(r.status);return[c,await r.json()]}));
     for(const[c,rows]of f){C[c]={...rows[0],modules:rows.filter(r=>r.kind==='module'),interview:rows.find(r=>r.kind==='interview').cards,commands:rows.find(r=>r.kind==='commands').cards,reference:rows.find(r=>r.kind==='reference').groups};for(const m of C[c].modules)for(const x of m.items)ITEM[x.id]=Object.assign(x,{c,m})}

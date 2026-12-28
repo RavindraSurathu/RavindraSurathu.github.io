@@ -1,0 +1,1398 @@
+{
+"kafka": [
+{
+"id": "big",
+"g": "Learn the idea",
+"t": "How a record travels",
+"n": [
+{
+"k": "do",
+"t": "Producer sends a record",
+"d": "A record has a key, a value and a time."
+},
+{
+"k": "do",
+"t": "Kafka picks a partition",
+"d": "A topic is cut into partitions, so that many can work at once."
+},
+{
+"k": "do",
+"t": "The leader broker adds it at the end",
+"d": "The record gets a number, the offset."
+},
+{
+"k": "do",
+"t": "Followers copy it",
+"d": "These are the replicas, on other brokers."
+},
+{
+"k": "do",
+"t": "Consumer reads from its bookmark",
+"d": "Reading does not remove the record."
+},
+{
+"k": "end",
+"t": "Consumer saves its new offset",
+"d": "Another group can read the same records again."
+}
+],
+"f": [
+[
+"What is the main difference from a queue?",
+"A queue message is removed when it is read. A Kafka record stays until its retention ends."
+],
+[
+"Where is order guaranteed?",
+"Inside one partition only."
+]
+],
+"like": "A diary that everyone can read. New lines go at the end. Nobody tears a page out. Each reader has their own bookmark.",
+"key": "Topic = diary. Partition = one volume. Offset = line number. Group = one reader with a bookmark.",
+"say": "Kafka is a distributed log. Producers add records to the end of a partition, and brokers copy them to other brokers. Consumers read at their own speed and store their position, the offset. Reading does not delete anything. Records go away after the retention time, so several groups can read the same data."
+},
+{
+"id": "part",
+"g": "Learn the idea",
+"t": "Which partition does a record go to?",
+"n": [
+{
+"k": "ask",
+"t": "Does the record have a key?",
+"main": "Yes",
+"side": "No",
+"out": "The producer fills one partition for a while, then changes to the next"
+},
+{
+"k": "do",
+"t": "Producer makes a hash of the key",
+"d": "The same key always gives the same number."
+},
+{
+"k": "do",
+"t": "Number is divided by the partition count",
+"d": "The rest is the partition."
+},
+{
+"k": "end",
+"t": "Same key, same partition",
+"d": "So the records of one customer stay in order."
+}
+],
+"f": [
+[
+"What is a hot partition?",
+"One key is used much more than others, so one partition gets most of the work."
+],
+[
+"Can you reduce the number of partitions?",
+"No. You make a new topic and move the data."
+]
+],
+"like": "Counters in a bank, sorted by surname. The same family always goes to the same counter.",
+"key": "Same key = same partition = in order.",
+"say": "The key decides. The producer hashes the key and always gets the same partition, so records with the same key stay in order. With no key, records are spread for speed. If I add partitions later, the same key can go to another partition, so I plan the number early."
+},
+{
+"id": "acks",
+"g": "Learn the idea",
+"t": "When is a write safe?",
+"n": [
+{
+"k": "do",
+"t": "Producer sends with acks=all",
+"d": "It wants confirmation from all in-sync replicas."
+},
+{
+"k": "do",
+"t": "Leader writes the record",
+"d": "It is stored on one broker so far."
+},
+{
+"k": "ask",
+"t": "Are enough replicas in sync (min.insync.replicas)?",
+"main": "Yes",
+"side": "No",
+"out": "The write is refused. The producer tries again"
+},
+{
+"k": "do",
+"t": "The in-sync followers copy it",
+"d": "They fetch it from the leader."
+},
+{
+"k": "end",
+"t": "Leader answers OK",
+"d": "One broker can now fail, and the record is still there."
+}
+],
+"f": [
+[
+"What do acks=1 and acks=0 mean?",
+"With 1, only the leader confirms, so a crash can lose the record. With 0, nobody confirms."
+],
+[
+"What stops duplicates from retries?",
+"The idempotent producer, which is on by default in current clients."
+]
+],
+"like": "A group project. You save the file, and at least one friend confirms that they have a copy.",
+"key": "3 copies, min.insync.replicas=2, acks=all.",
+"say": "For important data I use replication factor 3, min.insync.replicas 2 and acks=all. Then a write is confirmed only when all in-sync replicas have it, and there must be at least two. One broker can fail with no data loss and no stop. If two are gone, Kafka refuses writes rather than risk the data."
+},
+{
+"id": "group",
+"g": "Learn the idea",
+"t": "How a consumer group shares work",
+"n": [
+{
+"k": "do",
+"t": "Consumers start with the same group.id",
+"d": "That makes them one team."
+},
+{
+"k": "do",
+"t": "A broker acts as group coordinator",
+"d": "It keeps the list of members."
+},
+{
+"k": "do",
+"t": "Partitions are given out",
+"d": "Each partition goes to one member only."
+},
+{
+"k": "ask",
+"t": "More members than partitions?",
+"main": "No",
+"side": "Yes",
+"out": "The extra members wait as spares"
+},
+{
+"k": "do",
+"t": "Each member reads its partitions",
+"d": "And sends heartbeats to say that it is alive."
+},
+{
+"k": "ask",
+"t": "Does a member stop or join?",
+"main": "Yes",
+"side": "No",
+"out": "Work goes on as it is"
+},
+{
+"k": "end",
+"t": "Rebalance",
+"d": "The partitions are given out again."
+}
+],
+"f": [
+[
+"Why is a slow member removed from the group?",
+"It took longer between polls than max.poll.interval.ms, or its heartbeats stopped."
+],
+[
+"How do you make rebalances smaller?",
+"Use the cooperative assignor or the newer consumer protocol, and static membership for planned restarts."
+]
+],
+"like": "A team that delivers in 4 streets. Each street has one person. A fifth person waits.",
+"key": "Partitions set the limit: 4 partitions, at most 4 working members.",
+"say": "Consumers with the same group ID share the partitions of a topic. Each partition is read by one member, so the number of partitions is the limit for parallel work. If a member joins or fails, the group rebalances and shares them again. Another group with a different ID gets all the records too."
+},
+{
+"id": "offset",
+"g": "Learn the idea",
+"t": "Can a record be read twice or lost?",
+"n": [
+{
+"k": "do",
+"t": "Consumer reads some records",
+"d": "It starts at its saved offset."
+},
+{
+"k": "ask",
+"t": "Does it process first, then commit?",
+"main": "Yes",
+"side": "No, commit first",
+"out": "A crash loses these records. This is at-most-once"
+},
+{
+"k": "do",
+"t": "Process the records",
+"d": "For example, write to a database."
+},
+{
+"k": "ask",
+"t": "Does it crash before the commit?",
+"main": "No",
+"side": "Yes",
+"out": "It reads them again after the restart. This is at-least-once"
+},
+{
+"k": "end",
+"t": "Commit the offset",
+"d": "The bookmark moves on."
+}
+],
+"f": [
+[
+"Where are offsets stored?",
+"In the internal topic __consumer_offsets."
+],
+[
+"What does auto.offset.reset do?",
+"It decides where to start when there is no saved offset: earliest or latest."
+]
+],
+"like": "A bookmark. Move it before you read, and you may skip a page. Move it after, and you may read one page twice.",
+"key": "Process first, then commit. Make the work safe to repeat.",
+"say": "The normal choice is to process first and commit after. If it crashes in between, some records are read twice, but none are lost. That is at-least-once. So I make the processing safe to repeat, for example by checking an ID. Exactly-once is possible from Kafka to Kafka with transactions."
+},
+{
+"id": "leader",
+"g": "Learn the idea",
+"t": "A broker fails",
+"n": [
+{
+"k": "do",
+"t": "Broker 1 stops",
+"d": "It was the leader for some partitions."
+},
+{
+"k": "do",
+"t": "Controller notices",
+"d": "Its heartbeats are missing. Controllers run the cluster, and they vote with KRaft."
+},
+{
+"k": "ask",
+"t": "Is another replica in sync?",
+"main": "Yes",
+"side": "No",
+"out": "The partition is offline until one is back"
+},
+{
+"k": "do",
+"t": "Controller makes it the new leader",
+"d": "This takes a very short time."
+},
+{
+"k": "do",
+"t": "Clients ask for the new address",
+"d": "They do this by themselves and go on."
+},
+{
+"k": "end",
+"t": "Broker 1 returns",
+"d": "It copies what it missed and joins the in-sync replicas again."
+}
+],
+"f": [
+[
+"What is KRaft?",
+"Kafka's own controllers keep the cluster's data and vote for a leader. It replaced ZooKeeper, which is gone since Kafka 4.0."
+],
+[
+"How many controllers do you run?",
+"Three, which survives one failure, or five, which survives two."
+]
+],
+"like": "The team leader is ill. The manager picks someone from the team who has all the notes.",
+"key": "Only an in-sync replica should become leader.",
+"say": "Each partition has one leader and some followers. If the leader's broker fails, the controller picks a new leader from the in-sync replicas, and the clients find it by themselves. When the broker returns, it catches up. Unclean election would allow an old copy to lead. It is off by default because it can lose data."
+},
+{
+"id": "retain",
+"g": "Learn the idea",
+"t": "When is data deleted?",
+"n": [
+{
+"k": "do",
+"t": "Records go into a segment file",
+"d": "A partition is many files on disk."
+},
+{
+"k": "do",
+"t": "The segment is full or old",
+"d": "Kafka closes it and starts a new one."
+},
+{
+"k": "ask",
+"t": "Is cleanup.policy=delete?",
+"main": "Yes",
+"side": "No, compact",
+"out": "Kafka keeps at least the newest record of each key"
+},
+{
+"k": "ask",
+"t": "Is it past the time or size limit?",
+"main": "Yes",
+"side": "No",
+"out": "It stays"
+},
+{
+"k": "end",
+"t": "The whole old segment is deleted",
+"d": "It does not matter whether somebody has read it."
+}
+],
+"f": [
+[
+"How do you delete a key from a compacted topic?",
+"Send a record with that key and an empty value, called a tombstone."
+],
+[
+"The disk is filling. What do you do?",
+"Find the big topics, lower their retention with the owner's approval, or add disk. Never delete segment files by hand."
+]
+],
+"like": "Old newspapers. Either throw them out after a week, or keep only the newest page on each subject.",
+"key": "delete = by age or size. compact = newest value of each key.",
+"say": "Kafka deletes by retention, not by reading. With the delete policy, old segments go when they pass a time or size limit. With compaction, Kafka keeps the newest record of each key, which suits things like customer settings. If a consumer is offline longer than the retention time, it loses data."
+},
+{
+"id": "lag",
+"g": "Fix a problem",
+"t": "Consumer lag is growing",
+"n": [
+{
+"k": "do",
+"t": "Look at the group",
+"d": "kafka-consumer-groups.sh --describe --group G1"
+},
+{
+"k": "ask",
+"t": "Does the group have active members?",
+"main": "Yes",
+"side": "No",
+"out": "Start the consumer app"
+},
+{
+"k": "ask",
+"t": "Is the lag on all partitions?",
+"main": "Yes",
+"side": "No, only one",
+"out": "A hot key, a bad record, or one stuck member"
+},
+{
+"k": "ask",
+"t": "Did the incoming rate jump?",
+"main": "No",
+"side": "Yes",
+"out": "Wait if it is a peak, or add consumers"
+},
+{
+"k": "do",
+"t": "Then each record takes too long",
+"d": "Look at the database or service that the app calls."
+},
+{
+"k": "ask",
+"t": "Are there fewer members than partitions?",
+"main": "Yes",
+"side": "No",
+"out": "Add partitions with care, or make the work faster"
+},
+{
+"k": "end",
+"t": "Add consumers",
+"d": "Watch that the lag goes down."
+}
+],
+"f": [
+[
+"Is lag always bad?",
+"No. A steady small lag is normal. Lag that keeps growing is the problem."
+],
+[
+"What is the danger of a long lag?",
+"Records can pass their retention time and be deleted before they are read."
+]
+],
+"like": "Unread emails. Are more coming in, are you reading more slowly, or did you stop?",
+"key": "Members? All partitions or one? Faster input or slower work?",
+"say": "Lag is the distance between the end of the log and the group's offset. I describe the group first. If there are no members, the app is down. If only one partition lags, I think of a hot key or a bad record. If all lag, either the input went up or the processing is slow. I can add consumers up to the number of partitions."
+},
+{
+"id": "connect",
+"g": "Fix a problem",
+"t": "A client cannot connect",
+"n": [
+{
+"k": "do",
+"t": "Test the port",
+"d": "nc -vz broker1 9092"
+},
+{
+"k": "ask",
+"t": "Does the port answer?",
+"main": "Yes",
+"side": "No",
+"out": "Broker down, wrong port, or a firewall"
+},
+{
+"k": "do",
+"t": "Client asks for the broker list",
+"d": "The bootstrap server answers with the advertised.listeners addresses."
+},
+{
+"k": "ask",
+"t": "Can the client reach those addresses?",
+"main": "Yes",
+"side": "No",
+"out": "Correct advertised.listeners. This is the most common fault"
+},
+{
+"k": "ask",
+"t": "Does the security setting match?",
+"main": "Yes",
+"side": "No",
+"out": "Use the right protocol, login and trusted certificate"
+},
+{
+"k": "ask",
+"t": "Does the user have the ACL?",
+"main": "Yes",
+"side": "No",
+"out": "Add the ACL for the topic, and for the group"
+},
+{
+"k": "end",
+"t": "Client works",
+"d": "Test with the console producer and consumer."
+}
+],
+"f": [
+[
+"Listeners or advertised.listeners?",
+"listeners is where the broker listens. advertised.listeners is the address given to clients."
+],
+[
+"Which ACLs does a consumer need?",
+"Read on the topic and Read on the group."
+]
+],
+"like": "You call the front desk, and they give you a room number. If the number is wrong, you never find the room.",
+"key": "Port, advertised address, security, ACL.",
+"say": "I go step by step. First the port. Then the advertised address, because the bootstrap server only tells the client where to go next. If that address is wrong, the first contact works and then it times out. After that I check the security protocol, the certificate and the login, and at the end the ACLs."
+},
+{
+"id": "urp",
+"g": "Fix a problem",
+"t": "Under-replicated partitions",
+"n": [
+{
+"k": "do",
+"t": "List them",
+"d": "kafka-topics.sh --describe --under-replicated-partitions"
+},
+{
+"k": "ask",
+"t": "Is the same broker missing in all of them?",
+"main": "Yes",
+"side": "No",
+"out": "The whole cluster is overloaded, or the network is slow"
+},
+{
+"k": "ask",
+"t": "Is that broker running?",
+"main": "Yes",
+"side": "No",
+"out": "Read its log, start it, and let it catch up"
+},
+{
+"k": "ask",
+"t": "Is its disk full or slow?",
+"main": "No",
+"side": "Yes",
+"out": "Free or add space. Replace a bad disk"
+},
+{
+"k": "do",
+"t": "Check network, CPU and garbage collection",
+"d": "Long pauses make it fall behind."
+},
+{
+"k": "end",
+"t": "Wait until the number is zero",
+"d": "Do not restart another broker before that."
+}
+],
+"f": [
+[
+"How is this different from offline partitions?",
+"Under-replicated still works with fewer copies. Offline has no leader, so nobody can read or write."
+],
+[
+"When is it normal?",
+"For a short time, during a planned restart."
+]
+],
+"like": "A team member is missing meetings. Is one person ill, or is the whole team overloaded?",
+"key": "It must be zero. One broker or all of them?",
+"say": "It means that some followers are not in step with the leader, so we have less protection. I look at whether one broker is behind it. If so, I check if it is running, its disk and its log. If all brokers are affected, it is load or network. Until the number is zero, I do not restart anything else, because we could lose availability."
+},
+{
+"id": "roll",
+"g": "Make a decision",
+"t": "Restart or upgrade without downtime",
+"n": [
+{
+"k": "do",
+"t": "Read the upgrade notes",
+"d": "And test in a test cluster."
+},
+{
+"k": "ask",
+"t": "Are under-replicated partitions zero?",
+"main": "Yes",
+"side": "No",
+"out": "Fix that first"
+},
+{
+"k": "do",
+"t": "Stop one broker cleanly",
+"d": "It hands over its leaders before it stops."
+},
+{
+"k": "do",
+"t": "Change or upgrade it, then start",
+"d": "The data stays on its disk."
+},
+{
+"k": "ask",
+"t": "Has it caught up (zero again)?",
+"main": "Yes",
+"side": "No",
+"out": "Wait. Do not touch the next one"
+},
+{
+"k": "do",
+"t": "Do the same with the next broker",
+"d": "And one controller at a time."
+},
+{
+"k": "end",
+"t": "Finish the upgrade",
+"d": "When all are stable, use kafka-features.sh to move to the new feature level."
+}
+],
+"f": [
+[
+"Why can the clients go on?",
+"Every partition has other in-sync replicas that can lead."
+],
+[
+"What if a topic has only one replica?",
+"It is offline while its broker is down. Find such topics before you start."
+]
+],
+"like": "Repairing a road with several lanes. Close one lane at a time.",
+"key": "One at a time. Zero before the next one.",
+"say": "I do a rolling restart, one broker at a time. Before each step I check that there are no under-replicated partitions. A clean stop moves the leaders away first. With replication factor 3 and min.insync 2, the clients go on working. The new feature level comes last, when I am sure, because going back after that is limited."
+},
+{
+"id": "sec",
+"g": "Make a decision",
+"t": "Secure a Kafka cluster",
+"n": [
+{
+"k": "do",
+"t": "Encrypt",
+"d": "TLS between clients and brokers, and between brokers."
+},
+{
+"k": "do",
+"t": "Know who it is",
+"d": "SASL with SCRAM, OAuth or Kerberos, or client certificates."
+},
+{
+"k": "do",
+"t": "Turn on the authorizer",
+"d": "Set the admin users as super users first, or you lock yourself out."
+},
+{
+"k": "ask",
+"t": "Does an ACL allow this user?",
+"main": "Yes",
+"side": "No",
+"out": "Refused. No rule means no"
+},
+{
+"k": "end",
+"t": "The client reads or writes",
+"d": "Only its own topics and groups."
+}
+],
+"f": [
+[
+"SASL_SSL or SASL_PLAINTEXT?",
+"Both have a login. Only SASL_SSL encrypts, so use that one."
+],
+[
+"Does Kafka encrypt data on disk?",
+"Not by itself. Use disk encryption, or encrypt in the application."
+]
+],
+"like": "A building again: a private corridor, an ID check, and a key for each room.",
+"key": "Encrypt, identify, allow.",
+"say": "There are three layers. TLS encrypts. SASL or client certificates prove who the client is. ACLs say what each user may do on topics and groups. When the authorizer is on and there is no ACL, the answer is no. I set the super users first, and give each application its own user."
+},
+{
+"id": "choose",
+"g": "Make a decision",
+"t": "IBM MQ or Kafka?",
+"n": [
+{
+"k": "ask",
+"t": "Must many teams read the same data, or read it again later?",
+"main": "No",
+"side": "Yes",
+"out": "Kafka"
+},
+{
+"k": "ask",
+"t": "Is it a huge stream, such as clicks or sensor data?",
+"main": "No",
+"side": "Yes",
+"out": "Kafka"
+},
+{
+"k": "ask",
+"t": "Is each message one task or payment for one receiver?",
+"main": "Yes",
+"side": "No",
+"out": "Look at the needs again. Both may work"
+},
+{
+"k": "end",
+"t": "IBM MQ",
+"d": "Transactions, one delivery to one consumer, and reach into older systems."
+}
+],
+"f": [
+[
+"Can Kafka replace MQ?",
+"Sometimes. But for transactions with older systems and one-time tasks, MQ is often simpler and safer."
+],
+[
+"How do you connect them?",
+"Kafka Connect with the MQ source and sink connectors."
+]
+],
+"like": "A courier or a diary. A courier hands over one parcel once. A diary can be read by many, again and again.",
+"key": "MQ = do this once. Kafka = this happened, read it when you like.",
+"say": "MQ is for commands and transactions: one message, one receiver, removed when done, such as a payment. Kafka is for streams of events that many teams read, and can read again. Many companies use both. For example, MQ carries the payment, a streaming queue makes a copy, and a connector sends that copy to Kafka for analytics."
+}
+],
+"mq": [
+{
+"id": "big",
+"g": "Learn the idea",
+"t": "How a message travels",
+"n": [
+{
+"k": "do",
+"t": "App A connects",
+"d": "It asks the queue manager for a connection. The queue manager is the post office."
+},
+{
+"k": "do",
+"t": "App A puts a message",
+"d": "The message is the letter: some data plus a small header."
+},
+{
+"k": "do",
+"t": "The queue keeps it",
+"d": "The message waits in line. App B can be switched off, and nothing is lost."
+},
+{
+"k": "do",
+"t": "App B gets the message",
+"d": "It reads the oldest one first, unless it asks for something else."
+},
+{
+"k": "end",
+"t": "The message is gone from the queue",
+"d": "A normal get removes it. Each message is handled once."
+}
+],
+"f": [
+[
+"What is the difference between put and get?",
+"Put writes a message to a queue. Get reads it and removes it. A browse reads it and leaves it there."
+],
+[
+"What happens if the receiver is down for an hour?",
+"The messages wait on the queue. Watch that the queue does not reach its maximum depth."
+]
+],
+"like": "A post box. You drop the letter in and walk away. The post office keeps it safe. The other person collects it when they are ready.",
+"key": "Queue manager = post office. Queue = post box. Message = letter.",
+"say": "IBM MQ lets applications talk without being online at the same time. The sender puts a message on a queue, the queue manager stores it safely, and the receiver gets it when it is ready. So if one side is down, the other side keeps working."
+},
+{
+"id": "remote",
+"g": "Learn the idea",
+"t": "From one queue manager to another",
+"n": [
+{
+"k": "do",
+"t": "App puts to a remote queue",
+"d": "It is only a local name for a queue on QM2. It holds nothing."
+},
+{
+"k": "do",
+"t": "Message waits on the transmission queue",
+"d": "A normal local queue with USAGE(XMITQ). This is the loading dock."
+},
+{
+"k": "do",
+"t": "Sender channel picks it up",
+"d": "It moves messages in batches. This is the truck."
+},
+{
+"k": "do",
+"t": "Listener on QM2 answers",
+"d": "It waits on a port, usually 1414."
+},
+{
+"k": "do",
+"t": "Receiver channel takes the message",
+"d": "It has the same name as the sender channel."
+},
+{
+"k": "ask",
+"t": "Does the target queue exist, with space and permission?",
+"main": "Yes",
+"side": "No",
+"out": "The message goes to the dead-letter queue on QM2"
+},
+{
+"k": "end",
+"t": "Message is on the target queue",
+"d": "The app on QM2 can get it."
+}
+],
+"f": [
+[
+"Which objects do you define on each side?",
+"On the sending side: remote queue, transmission queue and sender channel. On the receiving side: listener, receiver channel with the same name, and the local queue."
+],
+[
+"Messages build up on the transmission queue. What does that mean?",
+"The channel is not running or is too slow. Check DISPLAY CHSTATUS."
+]
+],
+"like": "Sending a parcel to another city. Your local office puts it on a truck, and the office in the other city puts it in the right box.",
+"key": "Remote queue, transmission queue, sender, listener, receiver, target queue.",
+"say": "The application puts to a remote queue definition. The queue manager places the message on a transmission queue. A sender channel moves it over the network to the listener on the other side, and the receiver channel puts it on the target queue. If that is not possible, it goes to the dead-letter queue."
+},
+{
+"id": "safe",
+"g": "Learn the idea",
+"t": "Why a message is not lost",
+"n": [
+{
+"k": "do",
+"t": "App starts a unit of work",
+"d": "It uses syncpoint on its puts and gets."
+},
+{
+"k": "do",
+"t": "App puts a persistent message",
+"d": "Persistent means: keep it even if the server restarts."
+},
+{
+"k": "do",
+"t": "MQ writes it to the log",
+"d": "Nobody else can see the message yet."
+},
+{
+"k": "ask",
+"t": "Did the app commit?",
+"main": "Yes",
+"side": "No, it failed or rolled back",
+"out": "MQ undoes the work, as if nothing happened"
+},
+{
+"k": "do",
+"t": "MQ forces the log to disk",
+"d": "Only now does the commit return OK."
+},
+{
+"k": "end",
+"t": "Message is safe and visible",
+"d": "It survives a crash and a restart."
+}
+],
+"f": [
+[
+"Are nonpersistent messages bad?",
+"No. They are faster and right for data that you can ask for again, such as a price query."
+],
+[
+"Where does MQ look after a crash?",
+"It replays the log when the queue manager starts, and undoes work that was not committed."
+]
+],
+"like": "Paying at a bank. Nothing counts until you sign. If you stop before you sign, everything goes back as it was.",
+"key": "Persistent + syncpoint + commit = safe.",
+"say": "Three things together keep a message safe. It is persistent, so MQ writes it to the log. The put is in a unit of work. And when the application commits, MQ forces the log to disk before it says OK. If the application fails before the commit, everything is rolled back."
+},
+{
+"id": "pubsub",
+"g": "Learn the idea",
+"t": "Publish and subscribe",
+"n": [
+{
+"k": "do",
+"t": "Subscribers choose a topic",
+"d": "For example price/gold. Each has its own queue for copies."
+},
+{
+"k": "do",
+"t": "Publisher sends to the topic",
+"d": "It does not know who is listening."
+},
+{
+"k": "do",
+"t": "Queue manager finds the matches",
+"d": "It compares the topic with all subscriptions."
+},
+{
+"k": "ask",
+"t": "Is there any subscriber?",
+"main": "Yes",
+"side": "No",
+"out": "The message is dropped, unless it is a retained one"
+},
+{
+"k": "end",
+"t": "Each subscriber gets a copy",
+"d": "One slow subscriber does not hold up the others."
+}
+],
+"f": [
+[
+"What is a retained publication?",
+"MQ keeps the last message of a topic and gives it to new subscribers at once."
+],
+[
+"Durable or nondurable?",
+"Durable collects while you are away. Nondurable ends when you disconnect."
+]
+],
+"like": "A news channel. The station sends once. Everyone who follows it gets their own copy.",
+"key": "Queue: one reader for each message. Topic: a copy for everyone.",
+"say": "With a queue, each message goes to one consumer. With a topic, every subscriber gets a copy, and the publisher does not know who they are. A durable subscription goes on collecting messages while the subscriber is offline."
+},
+{
+"id": "cluster",
+"g": "Learn the idea",
+"t": "What a cluster does",
+"n": [
+{
+"k": "do",
+"t": "A queue manager joins",
+"d": "You define one cluster-receiver and one cluster-sender channel."
+},
+{
+"k": "do",
+"t": "It tells a full repository about itself",
+"d": "Two queue managers hold the full address book of the cluster."
+},
+{
+"k": "do",
+"t": "App puts to a cluster queue",
+"d": "The same queue name exists on QM2 and QM3."
+},
+{
+"k": "do",
+"t": "The local queue manager looks it up",
+"d": "It asks a full repository once and remembers the answer."
+},
+{
+"k": "ask",
+"t": "Are there several copies of the queue?",
+"main": "Yes",
+"side": "No",
+"out": "All messages go to the only one"
+},
+{
+"k": "do",
+"t": "MQ spreads the messages",
+"d": "Channels are created automatically."
+},
+{
+"k": "end",
+"t": "A member that is down is left out",
+"d": "But messages already on it wait there until it returns."
+}
+],
+"f": [
+[
+"Why two full repositories?",
+"If one is down, the cluster can still learn about new queues and members."
+],
+[
+"All messages go to one member. Why?",
+"Often the app uses bind-on-open, or there is a local copy of the queue, which wins by default."
+]
+],
+"like": "A supermarket with several tills. You go to an open one. If one till closes, new customers use the others.",
+"key": "Cluster = less setup and load sharing. It is not a copy of your messages.",
+"say": "A cluster reduces the number of definitions and spreads the work. Each queue manager defines two channels, and MQ makes the rest. Two full repositories hold the information for everyone. A cluster does not copy messages, so for high availability of the messages I also need RDQM, Native HA or multi-instance."
+},
+{
+"id": "secure",
+"g": "Learn the idea",
+"t": "How a client is let in",
+"n": [
+{
+"k": "do",
+"t": "Client reaches the listener",
+"d": "An address on the block list is stopped here."
+},
+{
+"k": "do",
+"t": "TLS handshake",
+"d": "The connection is encrypted, and certificates are checked."
+},
+{
+"k": "ask",
+"t": "Do the channel rules (CHLAUTH) allow it?",
+"main": "Yes",
+"side": "No",
+"out": "Blocked. The app sees 2035"
+},
+{
+"k": "ask",
+"t": "Is the password or token right (CONNAUTH)?",
+"main": "Yes",
+"side": "No",
+"out": "Refused. The app sees 2035"
+},
+{
+"k": "ask",
+"t": "May this user connect and use the queue (OAM)?",
+"main": "Yes",
+"side": "No",
+"out": "Refused. The app sees 2035"
+},
+{
+"k": "end",
+"t": "The app can put and get",
+"d": "But only on the objects that it has rights to."
+}
+],
+"f": [
+[
+"CHLAUTH or OAM?",
+"CHLAUTH decides who may come in over a channel. The OAM decides what they may do."
+],
+[
+"Which user is checked in the end?",
+"The MCAUSER of the channel, which can come from a rule or from the login with ADOPTCTX(YES)."
+]
+],
+"like": "Entering an office. The guard checks the gate list, then your ID, then your badge. At last, your badge decides which rooms open.",
+"key": "Address, TLS, CHLAUTH, CONNAUTH, OAM.",
+"say": "The checks go from outside to inside. First the address and TLS. Then CHLAUTH rules decide whether the channel may be used, and by which user. CONNAUTH checks the password. At the end the object authority manager checks what the user may do on each queue. The application only sees 2035, and the real reason is in the error log."
+},
+{
+"id": "full",
+"g": "Fix a problem",
+"t": "A queue is filling up",
+"n": [
+{
+"k": "do",
+"t": "Look at the queue",
+"d": "DISPLAY QSTATUS(Q1) CURDEPTH IPPROCS OPPROCS MSGAGE UNCOM"
+},
+{
+"k": "ask",
+"t": "Is a consumer connected (IPPROCS above 0)?",
+"main": "Yes",
+"side": "No",
+"out": "Start the consumer app, or find out why it stopped"
+},
+{
+"k": "ask",
+"t": "Is it really reading (LGETTIME is recent)?",
+"main": "Yes",
+"side": "No",
+"out": "It hangs. Look at the app log and for uncommitted work"
+},
+{
+"k": "ask",
+"t": "Is get allowed on the queue?",
+"main": "Yes",
+"side": "No",
+"out": "ALTER QLOCAL(Q1) GET(ENABLED)"
+},
+{
+"k": "ask",
+"t": "Are more messages coming in than going out?",
+"main": "Yes",
+"side": "No",
+"out": "It is catching up. Keep watching"
+},
+{
+"k": "end",
+"t": "Add consumers or fix the slow step",
+"d": "Raise MAXDEPTH only to win time."
+}
+],
+"f": [
+[
+"Which error does the sending app get?",
+"2053, queue full."
+],
+[
+"How would you see it earlier?",
+"Alerts at 80 percent depth, and on the age of the oldest message."
+]
+],
+"like": "A sink that fills. Either the drain is blocked, or the tap runs too fast.",
+"key": "Check the consumer first. A full queue is nearly always a reading problem.",
+"say": "First I look at the queue status: how deep it is, whether a consumer has it open, and when the last get was. If there is no consumer, I start it. If it is connected but not reading, I look at the application and for uncommitted work. If it reads but too slowly, we add consumers. Raising MAXDEPTH only gives time. I never clear a production queue without approval from its owner."
+},
+{
+"id": "channel",
+"g": "Fix a problem",
+"t": "A channel is not running",
+"n": [
+{
+"k": "do",
+"t": "Check the status",
+"d": "DISPLAY CHSTATUS(QM1.TO.QM2)"
+},
+{
+"k": "ask",
+"t": "Is there a status at all?",
+"main": "Yes",
+"side": "No, inactive",
+"out": "Normal when there is nothing to send. Test with START CHANNEL"
+},
+{
+"k": "ask",
+"t": "Is it STOPPED?",
+"main": "No",
+"side": "Yes",
+"out": "Someone stopped it, or an error did. Fix the cause, then START CHANNEL"
+},
+{
+"k": "ask",
+"t": "Is it RETRYING?",
+"main": "Yes",
+"side": "No, RUNNING",
+"out": "The channel is fine. Look at the queues"
+},
+{
+"k": "do",
+"t": "Test the network",
+"d": "Is the listener up? Does the port answer? nc -vz host 1414"
+},
+{
+"k": "do",
+"t": "Read AMQERR01.LOG on both sides",
+"d": "Look at the same minute on each."
+},
+{
+"k": "end",
+"t": "Fix the cause in the log",
+"d": "Usual ones: listener down, firewall, wrong name, TLS, sequence number."
+}
+],
+"f": [
+[
+"What do you do with a sequence number error?",
+"Check for in-doubt messages first, then use RESET CHANNEL so that both sides agree."
+],
+[
+"What are BINDING and RUNNING?",
+"Binding means that the two sides are still agreeing on the connection. Running means ready for messages."
+]
+],
+"like": "A phone call that does not go through. Is the phone switched off, is the number wrong, or does nobody pick up?",
+"key": "Status first, then network, then logs on both sides.",
+"say": "I check the channel status first. Inactive is normal if there is nothing to send. Stopped means somebody or an error stopped it. Retrying means that it cannot reach the other side, so I check the listener, the port and the firewall. Then I read the error log on both sides at the same time, because the other side often has the real reason."
+},
+{
+"id": "auth",
+"g": "Fix a problem",
+"t": "An app gets 2035",
+"n": [
+{
+"k": "do",
+"t": "Note user, channel, queue and time",
+"d": "Ask the app team for all four."
+},
+{
+"k": "do",
+"t": "Open AMQERR01.LOG at that time",
+"d": "The queue manager writes the real reason there."
+},
+{
+"k": "ask",
+"t": "Does the log name a CHLAUTH rule?",
+"main": "No",
+"side": "Yes",
+"out": "Correct the rule. Test with DISPLAY CHLAUTH ... MATCH(RUNCHECK)"
+},
+{
+"k": "ask",
+"t": "Does it say that the login failed?",
+"main": "No",
+"side": "Yes",
+"out": "Fix the user or password. Check CONNAUTH"
+},
+{
+"k": "do",
+"t": "Then a right is missing",
+"d": "The log names the user, the object and the right."
+},
+{
+"k": "end",
+"t": "Grant only what is needed",
+"d": "setmqaut -m QM1 -t queue -n Q1 -g appgrp +put"
+}
+],
+"f": [
+[
+"Which command shows a group's rights?",
+"dspmqaut -m QM1 -t queue -n Q1 -g appgrp"
+],
+[
+"Why not add the user to group mqm?",
+"That makes the application a full MQ administrator."
+]
+],
+"like": "The door did not open. The app only knows \"no\". The guard's notebook knows why.",
+"key": "2035 = not authorized. The answer is in the queue manager's log.",
+"say": "2035 means not authorized, but the application is not told why. I look in the queue manager's error log at that time. It tells me if a CHLAUTH rule blocked it, if the login failed, or if the user has no right on an object. Then I fix exactly that and give the smallest right needed. I do not switch security off."
+},
+{
+"id": "dlq",
+"g": "Fix a problem",
+"t": "Messages on the dead-letter queue",
+"n": [
+{
+"k": "do",
+"t": "See how many there are",
+"d": "DISPLAY QLOCAL(SYSTEM.DEAD.LETTER.QUEUE) CURDEPTH"
+},
+{
+"k": "do",
+"t": "Read one without removing it",
+"d": "amqsbcg or amqsdlq shows the dead-letter header."
+},
+{
+"k": "do",
+"t": "Find the reason and the target",
+"d": "For example 2053 full, 2085 wrong name, 2035 no right."
+},
+{
+"k": "ask",
+"t": "Is the cause fixed?",
+"main": "Yes",
+"side": "No",
+"out": "Fix it first, or the messages come straight back"
+},
+{
+"k": "ask",
+"t": "Does the owner still want the messages?",
+"main": "Yes",
+"side": "No",
+"out": "Move or discard them, with approval"
+},
+{
+"k": "end",
+"t": "Send them again",
+"d": "runmqdlq with a rule file, action RETRY or FWD."
+}
+],
+"f": [
+[
+"Does a local put to a full queue go there?",
+"No. The application gets 2053 itself. The dead-letter queue is mostly used by channels."
+],
+[
+"What if there is no dead-letter queue?",
+"A channel can stop on the first persistent message that it cannot deliver."
+]
+],
+"like": "The post office has a shelf for letters that it could not deliver. Each one has a note that says why.",
+"key": "Read the reason, fix the cause, then replay.",
+"say": "The dead-letter queue holds messages that MQ could not deliver. Each has a header with the reason and the original target. I browse it, fix the cause, and then use the handler runmqdlq to send the messages again. I set an alert for the first message, because it should normally be empty."
+},
+{
+"id": "poison",
+"g": "Fix a problem",
+"t": "One bad message comes back again and again",
+"n": [
+{
+"k": "do",
+"t": "App gets the message",
+"d": "In a unit of work."
+},
+{
+"k": "do",
+"t": "App cannot process it",
+"d": "For example, the data is broken."
+},
+{
+"k": "do",
+"t": "App rolls back",
+"d": "The message goes back to the queue, and its backout count goes up by one."
+},
+{
+"k": "ask",
+"t": "Has it failed too often (count reached BOTHRESH)?",
+"main": "Yes",
+"side": "No",
+"out": "Try again"
+},
+{
+"k": "do",
+"t": "App moves it to the backout queue",
+"d": "The name is in BOQNAME."
+},
+{
+"k": "end",
+"t": "The next messages are processed",
+"d": "A person looks at the bad one later."
+}
+],
+"f": [
+[
+"Backout queue or dead-letter queue?",
+"Backout is for messages that arrived but could not be processed. Dead-letter is for messages that could not be delivered."
+],
+[
+"How do you see the loop?",
+"High CPU, a depth that does not go down, and a backout count in the message that grows."
+]
+],
+"like": "A coin that the machine keeps spitting out. After a few tries, put it aside.",
+"key": "BOTHRESH = how many tries. BOQNAME = where to put it.",
+"say": "That is a poison message. It fails, is rolled back and comes back in a loop. The queue has a backout threshold and a backout queue. When the count is reached, the application moves the message there and goes on. JMS does this by itself. A plain MQI program must do it in its code."
+},
+{
+"id": "ha",
+"g": "Make a decision",
+"t": "Which high availability option?",
+"n": [
+{
+"k": "ask",
+"t": "Is MQ running on Kubernetes or OpenShift?",
+"main": "No",
+"side": "Yes",
+"out": "Native HA: three pods, each with its own copy"
+},
+{
+"k": "ask",
+"t": "Is it an MQ Appliance?",
+"main": "No",
+"side": "Yes",
+"out": "An appliance pair"
+},
+{
+"k": "ask",
+"t": "Are there three RHEL x86-64 servers?",
+"main": "No",
+"side": "Yes",
+"out": "RDQM: three copies, no shared storage"
+},
+{
+"k": "ask",
+"t": "Is there reliable shared storage, such as NFS v4?",
+"main": "Yes",
+"side": "No",
+"out": "Talk about an operating system cluster or new servers"
+},
+{
+"k": "end",
+"t": "Multi-instance queue manager",
+"d": "One active, one standby, one copy of the data."
+}
+],
+"f": [
+[
+"Can a cluster replace this?",
+"No. A cluster keeps the service available, but messages on a failed member wait."
+],
+[
+"What do clients need?",
+"Automatic reconnection, and either a floating address or a list of both addresses."
+]
+],
+"like": "Choosing a spare car. Do you share a garage, or keep three cars in step?",
+"key": "Containers: Native HA. Three Linux servers: RDQM. Shared disk: multi-instance.",
+"say": "I ask where it runs and what storage there is. In containers I use Native HA. On three RHEL servers without shared storage I use RDQM. With good shared storage, multi-instance is the simple choice. For a lost site, I plan disaster recovery as well, because high availability covers a server and not a whole site."
+},
+{
+"id": "patch",
+"g": "Make a decision",
+"t": "Patch a queue manager safely",
+"n": [
+{
+"k": "do",
+"t": "Plan and get approval",
+"d": "Change window, contacts, and the way back."
+},
+{
+"k": "do",
+"t": "Back up",
+"d": "dmpmqcfg, the ini files, keys, and the data with the queue manager stopped."
+},
+{
+"k": "ask",
+"t": "Is there a standby or another node?",
+"main": "Yes",
+"side": "No",
+"out": "Agree the downtime with the application teams"
+},
+{
+"k": "do",
+"t": "Patch the standby first",
+"d": "Then switch over to it with endmqm -is or the RDQM command."
+},
+{
+"k": "do",
+"t": "Patch the other node",
+"d": "Stop, install, start."
+},
+{
+"k": "do",
+"t": "Check",
+"d": "dspmqver, dspmq, channels, depths, error log, and one test message."
+},
+{
+"k": "ask",
+"t": "Is all well?",
+"main": "Yes",
+"side": "No",
+"out": "Go back: remove the fix, or restore the backup after a version change"
+},
+{
+"k": "end",
+"t": "Close the change",
+"d": "Watch it for a while."
+}
+],
+"f": [
+[
+"In a cluster, which do you upgrade first?",
+"The full repositories, one at a time."
+],
+[
+"What is the difference between a fix pack and a migration?",
+"A fix pack stays in the same version. A migration moves the queue manager's data to a new version."
+]
+],
+"like": "Changing a tyre. Stop in a safe place, change it, check it, then drive on.",
+"key": "Back up, standby first, check, then the other one.",
+"say": "I back up the configuration and data first. If there is a standby, I patch that first, switch over, and then patch the other node, so the outage is short. After that I check the version, the channels, the queues and the error log, and I send a test message. A fix pack can be removed. After a move to a new version, the only way back is the backup."
+}
+]
+}

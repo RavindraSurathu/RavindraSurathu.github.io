@@ -1,7 +1,7 @@
 # Queue and Log Academy
 
 A free study site with six courses: Linux, IBM MQ, Apache Kafka, Docker, Kubernetes and Terraform.
-It also has a Practice page with original questions for each exam, and a day-by-day study plan for the IBM MQ administrator exam C1000-200.
+It also has step-by-step flow charts for IBM MQ and Kafka, a Practice page with original questions for each exam, and a day-by-day study plan for the IBM MQ administrator exam C1000-200.
 Lessons, labs, quizzes, mock exams, interview commands and progress tracking, in plain HTML, CSS and JavaScript with no build step.
 
 - `index.html` holds the page and styles, `app.js` the logic
