@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Queue and Log Academy</title>
+<script>try{const t=localStorage.getItem('qla-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="claude:search" content="A self-paced training site with six courses: Linux, IBM MQ, Apache Kafka, Docker, Kubernetes and Terraform, plus a dated study plan for IBM exam C1000-200. Learners read lessons, tick off hands-on lab steps, take module checks and timed mock exams, and see study time, streaks, scores and notes tracked for them. Clean white, black, slate and red newspaper style. Also known as an LMS, online course or certification prep site.">
 <meta name="description" content="Free self-paced courses with hands-on labs and progress tracking and interview commands: Linux, IBM MQ, Apache Kafka, Docker, Kubernetes and Terraform.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -30,10 +31,16 @@ header .in{display:flex;align-items:center;gap:4px;min-height:60px}
 nav.top{display:flex}nav.top a{padding:11px 10px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;white-space:nowrap}
 nav.top a[aria-current]{box-shadow:inset 0 -3px var(--red)}
 @media(max-width:620px){header .in{flex-wrap:wrap;padding-bottom:0}.logo{width:100%;min-height:42px;align-self:auto}.logo::before{height:42px}nav.top{width:100%;justify-content:space-between}nav.top a{padding:9px 4px 12px}}
+#theme{font-size:14px;min-height:40px;padding:6px 12px;margin-left:10px;border-color:var(--line);white-space:nowrap}
+@media(max-width:620px){header .in{position:relative}#theme{position:absolute;right:max(16px,3vw);top:2px;min-height:38px}}
 #save{font-size:14px;color:var(--mut);background:var(--pale)}#save .in{padding-block:6px}
 </style>
 <header><div class="in"><a class="logo" href="#home">Queue and Log Academy</a>
-<nav class="top" aria-label="Main"><a href="#courses">Courses</a><a href="#practice">Practice</a><a href="#progress">My progress</a><a href="#find">Search</a></nav></div></header>
+<nav class="top" aria-label="Main"><a href="#courses">Courses</a><a href="#practice">Practice</a><a href="#progress">My progress</a><a href="#find">Search</a></nav><button id="theme" type="button"></button></div></header>
+<script>{const root=document.documentElement,b=document.getElementById('theme'),q=matchMedia('(prefers-color-scheme: dark)');
+const dark=()=>root.dataset.theme?root.dataset.theme==='dark':q.matches,paint=()=>{const d=dark();b.textContent=d?'Day':'Night';b.setAttribute('aria-label',d?'Day mode':'Night mode')};
+b.onclick=()=>{const t=dark()?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('qla-theme',t)}catch(e){}paint()};
+q.addEventListener('change',paint);new MutationObserver(paint).observe(root,{attributes:true,attributeFilter:['data-theme']});paint()}</script>
 <div id="save" role="status"><div class="in">Loading your saved progress</div></div>
 <main id="app"><div class="in band"><h1>Learn Linux, MQ, Kafka, Docker, Kubernetes and Terraform</h1><p class="mut">Loading the courses</p></div></main>
 <style>
