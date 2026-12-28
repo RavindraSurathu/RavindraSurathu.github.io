@@ -3,7 +3,7 @@
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const app=$('#app'),C={},ITEM={},ORDER=['linux','mq','mqcert','kafka','docker','k8s','terraform'];
+const app=$('#app'),BANK={},C={},ITEM={},ORDER=['linux','mq','mqcert','kafka','docker','k8s','terraform'];
 const SUB=new RegExp(`^(${ORDER.join('|')})-(exam|interview|commands|reference|plan)$`);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -78,7 +78,7 @@ function streak(){let n=0,d=new Date();if(!active(dkey(d)))d=addDays(d,-1);while
 /* ---------- study clock ---------- */
 let route='home',lastMove=Date.now(),acc=0,accId=null;
 for(const e of['pointerdown','keydown','scroll','touchstart'])addEventListener(e,()=>{lastMove=Date.now()},{passive:true,capture:true});
-const studying=()=>ITEM[route]||/-(exam|interview|commands|reference)$/.test(route);
+const studying=()=>ITEM[route]||/-(exam|interview|commands|reference)$|^practice-/.test(route);
 function bank(){
   if(acc<5){acc=0;return}
   const s=acc,id=accId;acc=0;
@@ -156,7 +156,7 @@ function course(c){
   const x=C[c],p=prog(c),n=nextItem(c),best=Math.max(0,...exams(c).map(e=>e.score));
   app.innerHTML=`<div class="in band"><h1>${esc(x.name)}</h1><p class="mut" style="margin:14px 0 20px">${esc(x.tag)} The topics follow the ${esc(x.exam.code)} exam (${esc(x.exam.title)}).</p>
   <div style="max-width:640px">${bar(pct(p.n,p.all),'Course progress')}<p class="sm mut" style="margin:8px 0 18px">${p.n} of ${p.all} finished, ${hm(p.left*60)} of content left</p></div>
-  <div class="row">${n?`<a class="btn pri" href="#${n.id}">${p.n?'Continue':'Start the course'}</a>`:''}<a class="btn" href="#${c}-exam">Mock exam</a>${x.path?`<a class="btn" href="#${c}-plan">Day plan</a>`:''}${x.interview.length?`<a class="btn" href="#${c}-interview">Interview questions</a>`:''}<a class="btn" href="#${c}-commands">${x.path?'Commands to know':'Interview commands'}</a><a class="btn" href="#${c}-reference">${x.path?'Quick facts':'Command reference'}</a></div>
+  <div class="row">${n?`<a class="btn pri" href="#${n.id}">${p.n?'Continue':'Start the course'}</a>`:''}<a class="btn" href="#${c}-exam">Mock exam</a>${SETS.some(s=>s.id===c)?`<a class="btn" href="#practice-${c}">Practice questions</a>`:''}${x.path?`<a class="btn" href="#${c}-plan">Day plan</a>`:''}${x.interview.length?`<a class="btn" href="#${c}-interview">Interview questions</a>`:''}<a class="btn" href="#${c}-commands">${x.path?'Commands to know':'Interview commands'}</a><a class="btn" href="#${c}-reference">${x.path?'Quick facts':'Command reference'}</a></div>
   ${!n?`<div class="next" style="background:var(--pale);max-width:640px"><h3>${best>=x.exam.passp?'Course complete':'All modules finished'}</h3><p>${best>=x.exam.passp?`Every lesson, lab and check is done, and your best mock exam is ${best}%. This is your own study record, not a vendor certificate.`:`Reach ${x.exam.passp}% in the mock exam to complete the course.`}</p></div>`:''}
   <div style="margin-top:36px">${x.modules.map(m=>`<section class="mod" id="${x.p}-m${m.n}"><div><h2>${m.n}. ${esc(m.title)}</h2><p>${esc(m.blurb)}</p><span class="sm">Exam topic: ${esc(m.domain)}</span></div><ul class="its">${m.items.map(i=>row(i)).join('')}</ul></section>`).join('')}</div></div>`;
 }
@@ -202,16 +202,16 @@ function quiz(id,paint){
 let tick=null;
 const keepRun=()=>{try{run?sessionStorage.setItem('qla-run',JSON.stringify(run)):sessionStorage.removeItem('qla-run')}catch(e){}};
 function build(c){
-  const x=C[c],pool={};[c,x.also].filter(Boolean).forEach(o=>C[o].modules.forEach(m=>m.quiz.forEach((_,k)=>(pool[m.domain]=pool[m.domain]||[]).push(deal(m.n,k,o)))));
+  const x=C[c],pool={};[c,x.also].filter(Boolean).forEach(o=>C[o].modules.forEach(m=>m.quiz.forEach((_,k)=>(pool[m.domain]=pool[m.domain]||[]).push(deal(m.n,k,o)))));(BANK[c]||[]).forEach((b,k)=>(pool[b.d]=pool[b.d]||[]).push(deal(0,k,c)));
   let out=[],rest=[];for(const d in x.exam.weights){const s=shuffle(pool[d]||[]),n=Math.floor(x.exam.weights[d]/100*x.exam.n);out.push(...s.slice(0,n));rest.push(...s.slice(n))}
   return shuffle(out.concat(shuffle(rest).slice(0,x.exam.n-out.length)));
 }
 function exam(c){
-  clearInterval(tick);const x=C[c],id=c+'-exam',M=q=>C[q.c||c].modules[q.m-1],B=q=>M(q).quiz[q.k];
+  clearInterval(tick);const x=C[c],id=c+'-exam',M=q=>q.m?C[q.c||c].modules[q.m-1]:x.modules.find(m=>m.domain===BANK[c][q.k].d),B=q=>q.m?M(q).quiz[q.k]:BANK[c][q.k];
   if(run?.id===id&&!run.over)return sit();
   if(run?.id===id&&run.over)return result();
   const h=exams(c);
-  app.innerHTML=`<div class="in band"><h1>${esc(x.short)} mock exam</h1><p style="margin:16px 0">${x.exam.n} questions in ${x.exam.mins} minutes, mixed by the topic weights below. The pass line is ${x.exam.passp}%. You see answers and weak topics at the end.</p><p class="mut">Real exam ${esc(x.exam.code)}: ${esc(x.exam.real)}. Questions come from the module checks${x.also?` here and in the ${esc(C[x.also].short)} course, and each mock draws a new set`:''}, so finish those first for a fair result. They are written for this site and are not real exam questions.</p>
+  app.innerHTML=`<div class="in band"><h1>${esc(x.short)} mock exam</h1><p style="margin:16px 0">${x.exam.n} questions in ${x.exam.mins} minutes, mixed by the topic weights below. The pass line is ${x.exam.passp}%. You see answers and weak topics at the end.</p><p class="mut">Real exam ${esc(x.exam.code)}: ${esc(x.exam.real)}. Questions come from the module checks and the practice questions${x.also?` here and in the ${esc(C[x.also].short)} course, and each mock draws a new set`:''}, so finish those first for a fair result. They are written for this site and are not real exam questions.</p>
   <button class="pri" id="go">Start the exam</button>
   <div class="cols" style="margin-top:40px"><section><h2>Topic weights</h2><div style="margin-top:14px">${Object.entries(x.exam.weights).map(([d,w])=>`<div class="hb"><span>${esc(d)}</span><div class="bar"><i style="width:${w/Math.max(...Object.values(x.exam.weights))*100}%"></i></div><span>${w}%</span></div>`).join('')}</div></section>
   <section><h2>Your attempts</h2>${h.length?h.map(e=>`<div class="hb"><span>${fmtDay(new Date(e.at))}, ${hm(e.secs)}</span>${bar(e.score,'Score')}<span>${e.score}%</span></div>`).join(''):'<p class="mut" style="margin-top:14px">No attempts yet. Your scores will be listed here.</p>'}</section></div></div>`;
@@ -232,7 +232,7 @@ function exam(c){
   }
   function close(){
     clearInterval(tick);if(run.over)return;run.over=true;
-    const dom={};for(const q of run.q){const d=M(q).domain;dom[d]=dom[d]||[0,0];dom[d][1]++;if(q.a===0)dom[d][0]++}
+    const dom={};for(const q of run.q){const d=q.m?M(q).domain:B(q).d;dom[d]=dom[d]||[0,0];dom[d][1]++;if(q.a===0)dom[d][0]++}
     run.dom=dom;run.score=pct(run.q.filter(q=>q.a===0).length,run.q.length);
     const now=Date.now(),secs=Math.round((Math.min(now,run.end)-run.start)/1000);patch('x-'+now,d=>Object.assign(d,{t:'exam',c,at:now,score:run.score,secs,dom}));event('exam',id,run.score);keepRun();result();scrollTo(0,0);
   }
@@ -243,6 +243,74 @@ function exam(c){
     <div class="row"><button class="pri" id="new">New exam</button><a class="btn" href="#${c}">Back to the course</a></div>
     ${wrong.length?`<h2 style="margin-top:40px">Review ${plural(wrong.length,'question')}</h2>${wrong.map(q=>{const b=B(q),m=M(q);return`<div class="qz"><h3>${esc(b.q)}</h3><p>${q.a==null?'You did not answer.':'You answered: '+esc(b.a[q.a])}</p><p><b>Correct: ${esc(b.a[0])}</b></p><p class="ex">${esc(b.e)}</p><p class="sm" style="margin-top:8px"><a href="#${m.items[0].id}">Go to ${m.items[0].c===c?'':esc(C[m.items[0].c].short)+' '}module ${m.n}, ${esc(m.title)}</a></p></div>`}).join('')}`:''}</div>`;
     $('#new').onclick=()=>{run=null;keepRun();exam(c);scrollTo(0,0)};
+  }
+}
+
+/* ---------- practice questions ----------
+   A set is every module-check question of its courses plus its part of bank.json.
+   Results are kept per question in i-<set>-pq as {r:{hash:[times seen, times right, last result]}}. */
+const SETS=[
+  {id:'mqcert',name:'IBM MQ, C1000-200',from:['mqcert','mq'],note:'IBM Certified MQ v9.4 Administrator, Professional.'},
+  {id:'mqbase',name:'IBM MQ foundations',from:[],note:"Associate level, for a first step before C1000-200. This is this site's own set. IBM's catalogue had no associate exam for MQ on 28 December 2026.",start:['mq-1-1','mq-1-2','mq-1-3','mq-2-3','mq-3-1','mq-3-2','mq-4-1','mq-4-3','mq-6-3','mq-10-2']},
+  {id:'kafka',name:'Kafka, CCAAK',from:['kafka'],note:'Confluent Certified Administrator for Apache Kafka.'},
+  {id:'docker',name:'Docker, DCA',from:['docker'],note:'Docker Certified Associate.'},
+  {id:'k8s',name:'Kubernetes, CKA',from:['k8s'],note:'The real CKA is hands-on, so use these for knowledge and do the labs too.'},
+  {id:'terraform',name:'Terraform Associate 004',from:['terraform'],note:'HashiCorp Certified: Terraform Associate.'},
+  {id:'linux',name:'Linux, RHCSA EX200',from:['linux'],note:'The real RHCSA is hands-on, so use these for knowledge and do the labs too.'}];
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return'q'+h.toString(36)};
+const poolOf={};
+function questions(id){
+  if(poolOf[id])return poolOf[id];const s=SETS.find(x=>x.id===id);
+  return poolOf[id]=[...s.from.flatMap(c=>C[c].modules.flatMap(m=>m.quiz.map(b=>({...b,d:m.domain,go:m.items[0].id})))),
+    ...(BANK[id]||[]).map(b=>({...b,go:s.from[0]?C[s.from[0]].modules.find(m=>m.domain===b.d)?.items[0].id:null}))].map(b=>({...b,h:hash(b.q)}));
+}
+const seen=id=>S.docs['i-'+id+'-pq']?.r||{};
+const missed=id=>{const r=seen(id);return questions(id).filter(q=>r[q.h]&&!r[q.h][2])};
+const tally=(id,l)=>{const r=seen(id),t=l.filter(q=>r[q.h]);return{n:l.length,seen:t.length,ok:t.filter(q=>r[q.h][2]).length}};
+let pr=null;
+function practice(){
+  app.innerHTML=`<div class="in band"><h1>Practice questions</h1><p style="margin:16px 0">Pick an exam and answer as many questions as you like. You see the answer and the reason at once, and questions you miss come back until you get them right.</p>
+  <p class="mut">All questions are written for this site from public exam topics. There are no exam dumps here. Copied exam questions break the vendors' exam rules and can cost you the certificate, and many of their answers are wrong.</p>
+  <div style="max-width:900px;margin-top:28px">${SETS.map(s=>{const t=tally(s.id,questions(s.id)),m=missed(s.id).length;return`<section class="mod"><div><h2>${esc(s.name)}</h2><p>${esc(s.note)}</p></div><div>${bar(pct(t.ok,t.n),s.name+' questions right')}<p class="sm" style="margin:8px 0 14px">${t.n} questions. ${t.seen?`${t.seen} tried, ${t.ok} right the last time${m?`, ${m} to repeat`:''}.`:'None tried yet.'}</p><div class="row"><a class="btn" href="#practice-${s.id}">Practise</a>${s.from[0]?`<a class="btn" href="#${s.id}-exam">Timed mock exam</a>`:''}</div></div></section>`}).join('')}</div></div>`;
+}
+function begin(id,l,what){pr={id,what,at:0,q:l.map(b=>({b,o:shuffle([0,1,2,3]),a:null})),logged:false};drill(id);scrollTo(0,0)}
+function drill(id){
+  const s=SETS.find(x=>x.id===id),all=questions(id),r=seen(id);
+  if(pr&&pr.id===id)return ask();
+  const T=[...new Set(all.map(q=>q.d))],m=missed(id),fresh=all.filter(q=>!r[q.h]);
+  /* new questions first, then those missed, then the rest */
+  const mixed=(l,n)=>{const w=q=>!r[q.h]?0:r[q.h][2]?2:1;return shuffle(l).sort((a,b)=>w(a)-w(b)).slice(0,n)};
+  app.innerHTML=`<div class="in band"><h1>${esc(s.name)} practice</h1><p style="margin:16px 0">${esc(s.note)}</p><p><b>${all.length} questions, ${fresh.length} new, ${m.length} to repeat</b></p>
+  <div class="row"><button class="pri" data-go="10">Start 10</button><button data-go="25">Start 25</button><button data-go="${all.length}">All ${all.length}</button><button id="ms" ${m.length?'':'disabled'}>Repeat ${m.length} missed</button></div>
+  ${s.start?`<h2 style="margin:40px 0 10px">Read first</h2><ul class="its" style="max-width:820px">${s.start.map(i=>row(ITEM[i])).join('')}</ul>`:''}
+  <h2 style="margin:40px 0 10px">By topic</h2><div style="max-width:820px">${T.map((d,k)=>{const l=all.filter(q=>q.d===d),t=tally(id,l);return`<div class="tp"><div><b>${esc(d)}</b><br><span class="sm mut">${t.n} questions${t.seen?`, ${t.ok} of ${t.seen} tried are right`:''}</span></div><button data-t2="${k}">Practise</button></div>`}).join('')}</div>
+  <p style="margin-top:28px"><a href="#practice">All exams</a>${s.from[0]?`, <a href="#${id}-exam">timed mock exam</a>`:''}</p></div>`;
+  $$('[data-go]').forEach(b=>b.onclick=()=>begin(id,mixed(all,+b.dataset.go),'Mixed'));
+  $('#ms').onclick=()=>begin(id,shuffle(m),'Missed questions');
+  $$('[data-t2]').forEach(b=>b.onclick=()=>{const d=T[b.dataset.t2];begin(id,mixed(all.filter(q=>q.d===d),1e3),d)});
+  function ask(){
+    const n=pr.q.length,did=pr.q.filter(q=>q.a!=null),ok=did.filter(q=>q.a===0).length;
+    if(pr.at>=n||pr.end)return done2();
+    const q=pr.q[pr.at],b=q.b,a=q.a!=null;
+    app.innerHTML=`<div class="in band"><div class="row sp"><b>Question ${pr.at+1} of ${n}</b><span class="mut">${ok} of ${did.length} right</span></div><div style="margin:12px 0">${bar(pct(did.length,n),'Answered')}</div>
+    <div class="qz" style="border:0"><p class="sm mut" style="margin:0 0 8px">${esc(b.d)}</p><h2 style="font-size:24px;margin-bottom:16px">${esc(b.q)}</h2>${q.o.map(o=>`<button class="op ${a&&o===0?'good':a&&o===q.a?'bad':''}" data-o="${o}" ${a?'disabled':''}>${esc(b.a[o])}</button>`).join('')}
+    <div role="status">${a?`<p class="ex"><b>${q.a===0?'Correct.':'Not right.'}</b> ${esc(b.e)}</p>`:''}</div></div>
+    <div class="row">${a?`<button class="pri" id="pn">${pr.at<n-1?'Next question':'See result'}</button>`:''}<button id="pe">${did.length?'Stop and see result':'Back'}</button></div></div>`;
+    $$('.op').forEach(e=>e.onclick=()=>{if(q.a!=null)return;q.a=+e.dataset.o;const good=q.a===0;
+      patch('i-'+id+'-pq',d=>{d.t='pq';d.at=Date.now();d.r={...(d.r||{})};const p=d.r[b.h]||[0,0,0];d.r[b.h]=[p[0]+1,p[1]+(good?1:0),good?1:0]});ask();$('#pn').focus({preventScroll:true});$('#pn').scrollIntoView({block:'nearest'})});
+    if(a)$('#pn').onclick=()=>{pr.at++;ask();scrollTo(0,0)};
+    $('#pe').onclick=()=>{if(!did.length){pr=null;drill(id)}else{pr.end=true;ask()}scrollTo(0,0)};
+  }
+  function done2(){
+    const did=pr.q.filter(q=>q.a!=null),ok=did.filter(q=>q.a===0).length,sc=pct(ok,did.length),bad=did.filter(q=>q.a!==0),by={};
+    for(const q of did){const d=by[q.b.d]=by[q.b.d]||[0,0];d[1]++;if(q.a===0)d[0]++}
+    if(!pr.logged){pr.logged=true;event('prac','practice-'+id,sc)}
+    app.innerHTML=`<div class="in band"><h1>${esc(s.name)} practice result</h1><div class="big" style="margin:20px 0">${sc}%</div><p>${ok} of ${plural(did.length,'question')} right. ${bad.length?'The ones you missed are saved for repeating.':'Nothing to repeat from this round.'}</p>
+    <div style="max-width:760px;margin:26px 0">${Object.entries(by).sort((a,b)=>a[1][0]/a[1][1]-b[1][0]/b[1][1]).map(([d,[x,n]])=>`<div class="hb"><span>${esc(d)}</span>${bar(pct(x,n),d)}<span>${x} of ${n}</span></div>`).join('')}</div>
+    <div class="row">${bad.length?'<button class="pri" id="rp">Repeat the missed ones</button>':''}<button id="nw" class="${bad.length?'':'pri'}">New round</button></div>
+    ${bad.length?`<h2 style="margin-top:40px">Look at these again</h2>${bad.map(({b,a})=>`<div class="qz"><h3>${esc(b.q)}</h3><p>You answered: ${esc(b.a[a])}</p><p><b>Correct: ${esc(b.a[0])}</b></p><p class="ex">${esc(b.e)}</p>${b.go?`<p class="sm" style="margin-top:8px"><a href="#${b.go}">Read the lesson: ${esc(ITEM[b.go].title)}</a></p>`:''}</div>`).join('')}`:''}</div>`;
+    if($('#rp'))$('#rp').onclick=()=>begin(id,shuffle(bad.map(q=>q.b)),'Missed questions');
+    $('#nw').onclick=()=>{pr=null;drill(id);scrollTo(0,0)};
   }
 }
 
@@ -292,6 +360,7 @@ function restore(b){
       for(const f of ['secs','best','tries'])if(f in s||f in o)d[f]=Math.max(o[f]||0,s[f]||0);
       if(s.done||o.done)d.done=Math.min(...[s.done,o.done].filter(Boolean));
       if(s.at||o.at)d.at=Math.max(o.at||0,s.at||0);
+      if(s.r||o.r){d.r={...s.r};for(const q in o.r||{})if(!d.r[q]||o.r[q][0]>=d.r[q][0])d.r[q]=o.r[q]}
       for(const g of ['steps','known'])if(s[g]||o[g]){d[g]={...s[g]};for(const q in o[g]||{})d[g][q]=d[g][q]||o[g][q]}
       if(s.note&&o.note&&!o.note.includes(s.note))d.note=o.note+'\n\n'+s.note;
       if(Array.isArray(s.ev)||o.ev){const m=new Map();for(const e of[...(s.ev||[]),...(o.ev||[])])if(e&&e.id)m.set([e.h,e.k,e.id].join(),e);d.ev=[...m.values()].sort((p,q)=>p.h<q.h?-1:1).slice(-80)}
@@ -348,8 +417,8 @@ function weekly(c){
   for(const x of left){const day=(acc2+x.mins/2)/tot*n;out[Math.min(w-1,Math.floor(day/7))].push(x);acc2+=x.mins}
   return`<details class="ivc"><summary>${esc(C[c].short)} plan by week</summary>${out.map((l,k)=>`<p><b>${fmtDay(addDays(new Date(),k*7))} to ${fmtDay(addDays(new Date(),Math.min(n-1,k*7+6)))}, ${hm(l.reduce((a,x)=>a+x.mins,0)*60)}</b><br>${l.map(x=>`<a href="#${x.id}">${esc(x.type==='quiz'?`Check ${ITEM[x.id].m.n}`:(x.type==='lab'?'Lab: ':'')+x.title)}</a>`).join(', ')||'Revision and mock exams'}</p>`).join('')}</details>`;
 }
-const verb={done:'Finished',quiz:'Module check',exam:'Mock exam'};
-const name=id=>ITEM[id]?`${C[ITEM[id].c].short}: ${ITEM[id].type==='quiz'?ITEM[id].m.title:ITEM[id].title}`:C[id.replace(/-exam$/,'')]?.short||id;
+const verb={done:'Finished',quiz:'Module check',exam:'Mock exam',prac:'Practice'};
+const name=id=>ITEM[id]?`${C[ITEM[id].c].short}: ${ITEM[id].type==='quiz'?ITEM[id].m.title:ITEM[id].title}`:SETS.find(s=>'practice-'+s.id===id)?.name||C[id.replace(/-exam$/,'')]?.short||id;
 function progress(){
   const s=settings(),D=days(),total=D.reduce((a,d)=>a+(d.secs||0),0),now=new Date();
   const qs=Object.values(ITEM).filter(x=>x.type==='quiz'&&it(x.id).best!=null),avg=qs.length?Math.round(qs.reduce((a,x)=>a+it(x.id).best,0)/qs.length):null;
@@ -375,7 +444,7 @@ function progress(){
   $('#bak').onclick=()=>give('academy-backup-'+dkey()+'.json',JSON.stringify({app:'queue-and-log-academy',saved:Date.now(),docs:S.docs}));
   $('#res').onclick=()=>$('#resf').click();
   $('#resf').onchange=async e=>{const f=e.target.files[0];if(!f)return;let n;try{n=restore(JSON.parse(await f.text()))}catch(_){$('#msg').textContent='This file is not a backup of this site. Nothing was changed.';return}progress();$('#msg').textContent=`Backup loaded, ${plural(n,'record')} added or updated.`};
-  $('#reset').onclick=()=>{$('#rs').innerHTML='<span>Delete all progress, notes and scores? This cannot be undone. </span><button class="pri" id="ry">Delete everything</button> <button id="rn">Keep it</button>';$('#rn').onclick=progress;$('#ry').onclick=()=>{if(!S.ready){$('#msg').textContent='Your progress is still loading. Try again in a moment.';return}const k=Object.keys(S.docs);acc=0;run=null;keepRun();for(const id of k){delete S.docs[id];save(id,0)}progress()}};
+  $('#reset').onclick=()=>{$('#rs').innerHTML='<span>Delete all progress, notes and scores? This cannot be undone. </span><button class="pri" id="ry">Delete everything</button> <button id="rn">Keep it</button>';$('#rn').onclick=progress;$('#ry').onclick=()=>{if(!S.ready){$('#msg').textContent='Your progress is still loading. Try again in a moment.';return}const k=Object.keys(S.docs);acc=0;run=null;pr=null;keepRun();for(const id of k){delete S.docs[id];save(id,0)}progress()}};
 }
 
 /* ---------- search ---------- */
@@ -392,16 +461,17 @@ function find(){
 /* ---------- routing ---------- */
 function render(){
   clearInterval(tick);const h=route,m=h.match(SUB);
-  if(ITEM[h])player(h);else if(m)({exam,interview,commands,reference,plan:dayPlan})[m[2]](m[1]);else if(C[h])course(h);else if(h==='progress')progress();else if(h==='find')find();else if(h==='courses')courses();else home();
-  const sec=ITEM[h]||m||C[h]?'courses':h;$$('nav.top a').forEach(a=>a.getAttribute('href')==='#'+sec?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(ITEM[h])player(h);else if(m)({exam,interview,commands,reference,plan:dayPlan})[m[2]](m[1]);else if(C[h])course(h);else if(h==='practice')practice();else if(SETS.some(s=>'practice-'+s.id===h))drill(h.slice(9));else if(h==='progress')progress();else if(h==='find')find();else if(h==='courses')courses();else home();
+  const sec=ITEM[h]||m||C[h]?'courses':h.startsWith('practice')?'practice':h;$$('nav.top a').forEach(a=>a.getAttribute('href')==='#'+sec?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
-function refresh(){if(!ORDER.every(c=>C[c]))return;if(document.activeElement?.matches('input,textarea,select'))return;if(run&&run.id===route)return;const y=scrollY,open=$$('details').map(d=>d.open);render();$$('details').forEach((d,i)=>{d.open=!!open[i]});scrollTo(0,y)}
-addEventListener('hashchange',()=>{bank();route=location.hash.slice(1)||'home';render();scrollTo(0,0)});
+function refresh(){if(!ORDER.every(c=>C[c]))return;if(document.activeElement?.matches('input,textarea,select'))return;if(run&&run.id===route||pr&&'practice-'+pr.id===route)return;const y=scrollY,open=$$('details').map(d=>d.open);render();$$('details').forEach((d,i)=>{d.open=!!open[i]});scrollTo(0,y)}
+addEventListener('hashchange',()=>{bank();if(pr&&pr.logged)pr=null;route=location.hash.slice(1)||'home';render();scrollTo(0,0)});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy],[data-t]');if(!b)return;const t=b.dataset.t??$('pre',b.parentNode).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(_){b.textContent='Select and copy'}setTimeout(()=>{b.textContent='Copy'},1600)});
 
 async function start(hot){
   try{run=hot?.run||JSON.parse(sessionStorage.getItem('qla-run')||'null')}catch(e){}
   try{
+    const bk=await fetch('bank.json');if(!bk.ok)throw new Error(bk.status);for(const b of await bk.json())(BANK[b.s]=BANK[b.s]||[]).push(b);
     const f=await Promise.all(ORDER.map(async c=>{const r=await fetch(c+'.json');if(!r.ok)throw new Error(r.status);return[c,await r.json()]}));
     for(const[c,rows]of f){C[c]={...rows[0],modules:rows.filter(r=>r.kind==='module'),interview:rows.find(r=>r.kind==='interview').cards,commands:rows.find(r=>r.kind==='commands').cards,reference:rows.find(r=>r.kind==='reference').groups};for(const m of C[c].modules)for(const x of m.items)ITEM[x.id]=Object.assign(x,{c,m})}
   }catch(e){app.innerHTML='<div class="in band"><h1>The courses did not load</h1><p style="margin-top:16px">Check your connection, then open the site again.</p></div>';return}
